@@ -1,7 +1,7 @@
 # [Fayl maqsadi: Kitoblar biznes mantiqi qatlami (Service)]
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core.exceptions import NotFoundError
+from backend.app.core.exceptions import ConflictError, NotFoundError
 from backend.app.models.book import Book
 from backend.app.repositories.book_repo import BookRepository, book_repo
 from backend.app.schemas.book import (
@@ -46,8 +46,12 @@ class BookService:
         return await self.repo.update(db, book, update_data)
 
     async def delete_book(self, db: AsyncSession, book_id: int) -> None:
-        """Kitobni o'chirish."""
+        """Kitobni o'chirish (faol ijara yoki navbat bo'lmasa)."""
         book = await self.get_book_by_id(db, book_id)
+        if await self.repo.has_active_loans(db, book_id):
+            raise ConflictError(
+                detail="Kitob hozirda ijarada yoki navbatda. Avval ijarani yakunlang."
+            )
         await self.repo.delete(db, book)
 
     async def search_books(

@@ -1,6 +1,9 @@
 # [Fayl maqsadi: Kitob (Book) ma'lumotlari uchun Pydantic v2 sxemalari]
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
+
+BookStatusValue = Literal["available", "borrowed", "reserved"]
 
 
 class BookBase(BaseModel):
@@ -9,7 +12,7 @@ class BookBase(BaseModel):
     genre: str = Field(..., min_length=1, max_length=100, description="Kitob janri")
     year: int = Field(..., ge=0, le=2100, description="Nashr etilgan yili")
     shelf_location: str = Field(..., min_length=1, max_length=100, description="Javon joylashuvi (masalan: '2-qavat, A-3 javon')")
-    status: str = Field(default="available", max_length=20, description="Kitob holati: available, borrowed, reserved")
+    status: BookStatusValue = Field(default="available", description="Kitob holati: available, borrowed, reserved")
     description: str | None = Field(default=None, description="Kitob haqida qisqacha tavsif")
 
 
@@ -23,7 +26,7 @@ class BookUpdate(BaseModel):
     genre: str | None = Field(default=None, min_length=1, max_length=100, description="Kitob janri")
     year: int | None = Field(default=None, ge=0, le=2100, description="Nashr etilgan yili")
     shelf_location: str | None = Field(default=None, min_length=1, max_length=100, description="Javon joylashuvi")
-    status: str | None = Field(default=None, max_length=20, description="Kitob holati: available, borrowed, reserved")
+    status: BookStatusValue | None = Field(default=None, description="Kitob holati: available, borrowed, reserved")
     description: str | None = Field(default=None, description="Kitob haqida qisqacha tavsif")
 
 

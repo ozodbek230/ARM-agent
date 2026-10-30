@@ -1,7 +1,10 @@
 # [Fayl maqsadi: ARM kutubxona tizimining asosiy kirish nuqtasi]
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.v1.router import api_router
 from backend.app.core.config import settings
@@ -42,6 +45,13 @@ app.add_middleware(
 # API v1 routerini ulash
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
+# Kiosk, veb-portal va umumiy frontend fayllarini bitta server orqali berish
+frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+if frontend_dir.exists():
+    app.mount("/kiosk", StaticFiles(directory=frontend_dir / "kiosk", html=True), name="kiosk")
+    app.mount("/web", StaticFiles(directory=frontend_dir / "web", html=True), name="web")
+    app.mount("/shared", StaticFiles(directory=frontend_dir / "shared"), name="shared")
+
 
 @app.get("/", tags=["Health"])
 async def root():
@@ -51,6 +61,8 @@ async def root():
         "project": settings.PROJECT_NAME,
         "docs": "/docs",
         "api_v1": settings.API_V1_STR,
+        "kiosk": "/kiosk/",
+        "web": "/web/",
     }
 
 

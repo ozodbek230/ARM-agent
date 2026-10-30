@@ -1,6 +1,6 @@
 # [Fayl maqsadi: Ijara va bron uchun Data Access Layer (Repository)]
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.borrow import Borrow, BorrowStatus, Reservation, ReservationStatus
@@ -20,7 +20,13 @@ class BorrowRepository:
         """Kitob bo'yicha faol (qaytarilmagan) ijara yozuvini olish."""
         result = await db.execute(
             select(Borrow).where(
-                and_(Borrow.book_id == book_id, Borrow.status == BorrowStatus.ACTIVE.value)
+                and_(
+                    Borrow.book_id == book_id,
+                    Borrow.returned_date.is_(None),
+                    Borrow.status.in_(
+                        [BorrowStatus.ACTIVE.value, BorrowStatus.OVERDUE.value]
+                    ),
+                )
             )
         )
         return result.scalar_one_or_none()
@@ -31,10 +37,43 @@ class BorrowRepository:
         """Foydalanuvchi ijaralarini olish (ixtiyoriy: faqat faollarini)."""
         stmt = select(Borrow).where(Borrow.user_id == user_id)
         if active_only:
-            stmt = stmt.where(Borrow.status == BorrowStatus.ACTIVE.value)
+            stmt = stmt.where(Borrow.returned_date.is_(None))
         stmt = stmt.order_by(Borrow.borrow_date.desc())
         result = await db.execute(stmt)
         return list(result.scalars().all())
+
+    async def count_user_active_borrows(self, db: AsyncSession, user_id: int) -> int:
+        """Foydalanuvchining qaytarilmagan ijaralari sonini hisoblash."""
+        result = await db.execute(
+            select(func.count())
+            .select_from(Borrow)
+            .where(
+                and_(
+                    Borrow.user_id == user_id,
+                    Borrow.returned_date.is_(None),
+                    Borrow.status.in_(
+                        [BorrowStatus.ACTIVE.value, BorrowStatus.OVERDUE.value]
+                    ),
+                )
+            )
+        )
+        return result.scalar() or 0
+
+    async def mark_overdue_borrows(self, db: AsyncSession) -> int:
+        """Muddati o'tgan faol ijaralarni 'overdue' holatiga o'tkazish."""
+        now = datetime.now(timezone.utc)
+        result = await db.execute(
+            update(Borrow)
+            .where(
+                and_(
+                    Borrow.status == BorrowStatus.ACTIVE.value,
+                    Borrow.returned_date.is_(None),
+                    Borrow.due_date < now,
+                )
+            )
+            .values(status=BorrowStatus.OVERDUE.value)
+        )
+        return result.rowcount or 0
 
     async def get_overdue_borrows(self, db: AsyncSession) -> list[Borrow]:
         """Muddati o'tgan va hali qaytarilmagan ijaralar ro'yxatini qaytarish."""
@@ -44,7 +83,6 @@ class BorrowRepository:
                 and_(
                     Borrow.due_date < now,
                     Borrow.returned_date.is_(None),
-                    Borrow.status == BorrowStatus.ACTIVE.value,
                 )
             )
         )

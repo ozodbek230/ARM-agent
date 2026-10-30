@@ -4,8 +4,14 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.config import settings
 from backend.app.core.dependencies import get_current_user, get_db
-from backend.app.core.exceptions import ConflictError, ForbiddenError, UnauthorizedError
+from backend.app.core.exceptions import (
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    UnauthorizedError,
+)
 from backend.app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -14,10 +20,19 @@ from backend.app.core.security import (
     verify_password,
 )
 from backend.app.models.user import User, UserRole
-from backend.app.schemas.auth import LoginRequest, RefreshRequest, TokenResponse
+from backend.app.schemas.auth import HemisLoginRequest, LoginRequest, RefreshRequest, TokenResponse
 from backend.app.schemas.user import UserCreate, UserResponse
 
 router = APIRouter()
+
+
+def _issue_tokens(user: User) -> TokenResponse:
+    """Foydalanuvchi uchun access va refresh tokenlar juftligini yaratish."""
+    return TokenResponse(
+        access_token=create_access_token(data={"sub": str(user.id), "role": user.role}),
+        refresh_token=create_refresh_token(data={"sub": str(user.id)}),
+        token_type="bearer",
+    )
 
 
 @router.post(
@@ -46,14 +61,68 @@ async def login(
     if not user.is_active:
         raise ForbiddenError(detail="Foydalanuvchi akkaunti faolsizlantirilgan")
 
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role})
-    refresh_token = create_refresh_token(data={"sub": str(user.id)})
+    return _issue_tokens(user)
 
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        token_type="bearer",
+
+@router.post(
+    "/hemis-login",
+    response_model=TokenResponse,
+    summary="HEMIS login va parol orqali kirish",
+    description=(
+        "Kutubxona foydalanuvchisi HEMIS logini va paroli bilan kiradi. "
+        "Birinchi marta kirganda foydalanuvchi avtomatik ro'yxatdan o'tkaziladi."
+    ),
+)
+async def hemis_login(
+    login_data: HemisLoginRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TokenResponse:
+    """HEMIS credentiallari orqali autentifikatsiya (demo rejimida)."""
+    login_value = login_data.login.strip()
+    if not login_value:
+        raise BadRequestError(detail="HEMIS login bo'sh bo'lishi mumkin emas")
+
+    result = await db.execute(
+        select(User).where(
+            or_(User.username == login_value, User.email == login_value.lower())
+        )
     )
+    user = result.scalar_one_or_none()
+
+    if user is not None:
+        if not verify_password(login_data.password, user.hashed_password):
+            raise UnauthorizedError(detail="HEMIS login yoki parol noto'g'ri")
+        if not user.is_active:
+            raise ForbiddenError(detail="Foydalanuvchi akkaunti faolsizlantirilgan")
+        return _issue_tokens(user)
+
+    if not settings.HEMIS_AUTO_REGISTER:
+        raise UnauthorizedError(detail="HEMIS foydalanuvchisi topilmadi")
+
+    username = login_value.lower()
+    email = (
+        login_value.lower()
+        if "@" in login_value
+        else f"{login_value.lower()}@{settings.HEMIS_EMAIL_DOMAIN}"
+    )
+    existing = await db.execute(
+        select(User).where(or_(User.username == username, User.email == email))
+    )
+    if existing.scalar_one_or_none():
+        raise ConflictError(detail="Bu HEMIS login allaqachon band")
+
+    user = User(
+        email=email,
+        username=username,
+        full_name=(login_data.full_name or login_value).strip(),
+        hashed_password=hash_password(login_data.password),
+        role=UserRole.USER,
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return _issue_tokens(user)
 
 
 @router.post(
@@ -94,14 +163,7 @@ async def refresh_token(
     if not user.is_active:
         raise ForbiddenError(detail="Foydalanuvchi akkaunti faolsizlantirilgan")
 
-    new_access_token = create_access_token(data={"sub": str(user.id), "role": user.role})
-    new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
-
-    return TokenResponse(
-        access_token=new_access_token,
-        refresh_token=new_refresh_token,
-        token_type="bearer",
-    )
+    return _issue_tokens(user)
 
 
 @router.get(
@@ -144,7 +206,7 @@ async def register(
         username=user_in.username.strip(),
         full_name=user_in.full_name.strip() if user_in.full_name else None,
         hashed_password=hash_password(user_in.password),
-        role=user_in.role or UserRole.USER,
+        role=UserRole.USER,
         is_active=True,
     )
     db.add(new_user)

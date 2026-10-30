@@ -36,8 +36,34 @@ uvicorn backend.app.main:app --reload --port 8000
 ```
 
 * **Swagger API Hujjatlari:** `http://127.0.0.1:8000/docs`
-* **Kiosk Interfeysi:** `frontend/kiosk/index.html`
-* **Veb Portal:** `frontend/web/index.html`
+* **Kiosk Interfeysi:** `http://127.0.0.1:8000/kiosk/`
+* **Veb Portal:** `http://127.0.0.1:8000/web/`
+
+Kiosk va veb-portal FastAPI tomonidan bir xil serverdan beriladi, alohida frontend server shart emas.
+
+### 4. Demo hisoblar:
+
+| Login | Parol | Rol |
+| --- | --- | --- |
+| `admin` | `admin123` | Administrator |
+| `talaba` | `talaba123` | Talaba |
+| `librarian` | `librarian123` | Kutubxonachi |
+
+Veb-portalda **HEMIS login/parol** orqali kiriladi. Demo rejimida mavjud bo'lmagan login birinchi marta kirilganda `user` roli bilan avtomatik yaratiladi
+(`HEMIS_AUTO_REGISTER=True`). Bu demo integratsiya bo'lib, haqiqiy HEMIS API ga ulanmagan.
+
+### 5. Testlarni ishga tushirish:
+
+```bash
+pytest -q
+```
+
+Testlar alohida `test_arm.db` bazasida ishlaydi va asosiy `arm.db` ga tegmaydi.
+
+### AI Agent
+
+AI yordamchi `POST /api/v1/agent/chat` orqali ishlaydi. `GEMINI_API_KEY` bo'sh bo'lsa, tizim qoidalarga asoslangan (rule-based) rejimda javob beradi:
+kitob qidiruvi, mavjudligi, javon joylashuvi, ish vaqti va navbat qoidalari. Kalit kiritilsa, Gemini orqali boyitilgan javob ishlatiladi.
 
 ---
 

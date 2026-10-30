@@ -1,5 +1,11 @@
 # [Fayl maqsadi: Barcha Pydantic sxemalarni eksport qilish]
-from backend.app.schemas.auth import LoginRequest, RefreshRequest, TokenData, TokenResponse
+from backend.app.schemas.auth import (
+    HemisLoginRequest,
+    LoginRequest,
+    RefreshRequest,
+    TokenData,
+    TokenResponse,
+)
 from backend.app.schemas.common import ErrorResponse, MessageResponse, PaginationParams
 from backend.app.schemas.user import UserBase, UserCreate, UserResponse, UserUpdate
 from backend.app.schemas.book import (
@@ -20,6 +26,13 @@ from backend.app.schemas.borrow import (
     ReservationResponse,
     ReservationListResponse,
 )
+from backend.app.schemas.ai import (
+    ChatRequest,
+    ChatResponse,
+    ClearSessionResponse,
+    FAQItem,
+    FAQResponse,
+)
 
 __all__ = [
     "PaginationParams",
@@ -30,6 +43,7 @@ __all__ = [
     "UserUpdate",
     "UserResponse",
     "LoginRequest",
+    "HemisLoginRequest",
     "TokenResponse",
     "RefreshRequest",
     "TokenData",
@@ -47,4 +61,9 @@ __all__ = [
     "ReservationCreate",
     "ReservationResponse",
     "ReservationListResponse",
+    "ChatRequest",
+    "ChatResponse",
+    "FAQItem",
+    "FAQResponse",
+    "ClearSessionResponse",
 ]

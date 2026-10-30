@@ -1,5 +1,22 @@
 # [Fayl maqsadi: Pytest global sozlamalari va fixturalari]
+import os
+from pathlib import Path
+
 import pytest
+
+# Testlar hech qachon ishlab chiqish bazasiga tegmasligi uchun alohida DB ishlatamiz.
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test_arm.db"
+os.environ["DEBUG"] = "False"
+
+TEST_DB_PATH = Path("test_arm.db")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def prepare_test_database():
+    """Test sessiyasi uchun toza vaqtinchalik bazani tayyorlash va oxirida o'chirish."""
+    TEST_DB_PATH.unlink(missing_ok=True)
+    yield
+    TEST_DB_PATH.unlink(missing_ok=True)
 
 
 @pytest.fixture(autouse=True)
@@ -11,6 +28,6 @@ async def cleanup_test_data():
     from backend.app.models.user import User
 
     async with AsyncSessionLocal() as session:
-        stmt = delete(User).where(User.username.not_in(["admin", "talaba"]))
+        stmt = delete(User).where(User.username.not_in(["admin", "talaba", "librarian"]))
         await session.execute(stmt)
         await session.commit()

@@ -17,6 +17,8 @@ from backend.app.schemas.borrow import (
 )
 from backend.app.schemas.common import MessageResponse
 
+MAX_ACTIVE_BORROWS = 3
+
 
 class BorrowService:
     """Ijara va bron biznes mantiqlarini boshqaruvchi servis qatlami."""
@@ -31,14 +33,52 @@ class BorrowService:
         if not book:
             raise NotFoundError(detail="Kitob topilmadi")
 
-        if book.status != "available":
+        user_reservation = await borrow_repo.get_user_reservation_for_book(
+            db, user_id, book.id
+        )
+        active_reservations = await borrow_repo.get_book_reservations(
+            db, book.id, active_only=True
+        )
+        can_fulfill = (
+            user_reservation is not None
+            and user_reservation.queue_position == 1
+            and user_reservation.status
+            in (ReservationStatus.WAITING.value, ReservationStatus.NOTIFIED.value)
+        )
+
+        if book.status == "borrowed":
             raise BadRequestError(
                 detail="Kitob hozirda band. Faqat bron (navbat) qilishingiz mumkin."
+            )
+
+        if book.status == "reserved" and not can_fulfill:
+            raise BadRequestError(
+                detail="Kitob navbatdagi foydalanuvchi uchun saqlanmoqda."
+            )
+
+        if book.status == "available" and active_reservations and not can_fulfill:
+            raise BadRequestError(
+                detail="Kitob navbatda. Iltimos, navbatingizni kuting."
+            )
+
+        if book.status not in ("available", "reserved"):
+            raise BadRequestError(detail="Kitob hozirda ijaraga berilmaydi")
+
+        active_count = await borrow_repo.count_user_active_borrows(db, user_id)
+        if active_count >= MAX_ACTIVE_BORROWS:
+            raise BadRequestError(
+                detail=f"Bir vaqtda maksimal {MAX_ACTIVE_BORROWS} ta kitob olish mumkin."
             )
 
         borrow = await borrow_repo.create_borrow(
             db, user_id=user_id, book_id=borrow_in.book_id, days=borrow_in.days
         )
+
+        if can_fulfill and user_reservation is not None:
+            user_reservation.status = ReservationStatus.COMPLETED.value
+            await borrow_repo.shift_queue_positions(
+                db, book.id, user_reservation.queue_position
+            )
 
         book.status = "borrowed"
         await db.commit()
@@ -76,11 +116,17 @@ class BorrowService:
             active_reservations = await borrow_repo.get_book_reservations(
                 db, book.id, active_only=True
             )
+            notified = [
+                r for r in active_reservations
+                if r.status == ReservationStatus.NOTIFIED.value
+            ]
             waiting = [
                 r for r in active_reservations
                 if r.status == ReservationStatus.WAITING.value
             ]
-            if waiting:
+            if notified:
+                book.status = "reserved"
+            elif waiting:
                 first_in_queue = min(waiting, key=lambda r: r.queue_position)
                 first_in_queue.status = ReservationStatus.NOTIFIED.value
                 book.status = "reserved"
@@ -95,6 +141,8 @@ class BorrowService:
         self, db: AsyncSession, user_id: int
     ) -> BorrowListResponse:
         """Joriy foydalanuvchining barcha ijaralari."""
+        if await borrow_repo.mark_overdue_borrows(db):
+            await db.commit()
         borrows = await borrow_repo.get_user_borrows(db, user_id)
         return BorrowListResponse(
             items=[BorrowResponse.model_validate(b) for b in borrows],
@@ -103,6 +151,8 @@ class BorrowService:
 
     async def get_overdue_borrows(self, db: AsyncSession) -> BorrowListResponse:
         """Muddati o'tgan ijaralar (Admin/Librarian uchun)."""
+        if await borrow_repo.mark_overdue_borrows(db):
+            await db.commit()
         borrows = await borrow_repo.get_overdue_borrows(db)
         return BorrowListResponse(
             items=[BorrowResponse.model_validate(b) for b in borrows],
@@ -124,6 +174,10 @@ class BorrowService:
                 detail="Kitob hozirda bo'sh, uni to'g'ridan-to'g'ri ijaraga olishingiz mumkin."
             )
 
+        active_borrow = await borrow_repo.get_active_borrow_by_book(db, book.id)
+        if active_borrow and active_borrow.user_id == user_id:
+            raise BadRequestError(detail="Siz bu kitobni allaqachon ijaraga olgansiz.")
+
         existing = await borrow_repo.get_user_reservation_for_book(
             db, user_id, reserve_in.book_id
         )
@@ -140,7 +194,10 @@ class BorrowService:
                 detail="Ushbu kitob uchun navbat to'lgan (maksimal 3 kishi)."
             )
 
-        queue_position = len(active_reservations) + 1
+        queue_position = max(
+            (reservation.queue_position for reservation in active_reservations),
+            default=0,
+        ) + 1
         reservation = await borrow_repo.create_reservation(
             db, user_id=user_id, book_id=reserve_in.book_id, queue_position=queue_position
         )
@@ -156,6 +213,12 @@ class BorrowService:
         if not reservation:
             raise NotFoundError(detail="Bron topilmadi")
 
+        if reservation.status in (
+            ReservationStatus.CANCELLED.value,
+            ReservationStatus.COMPLETED.value,
+        ):
+            raise BadRequestError(detail="Bu bron allaqachon yakunlangan")
+
         user_role = current_user.role if isinstance(current_user.role, str) else current_user.role.value
         if user_role not in ("admin", "librarian"):
             if reservation.user_id != current_user.id:
@@ -170,10 +233,15 @@ class BorrowService:
         await borrow_repo.cancel_reservation(db, reservation)
         await borrow_repo.shift_queue_positions(db, book_id, cancelled_position)
 
-        if was_notified:
-            updated_reservations = await borrow_repo.get_book_reservations(
-                db, book_id, active_only=True
-            )
+        updated_reservations = await borrow_repo.get_book_reservations(
+            db, book_id, active_only=True
+        )
+        book = await book_repo.get_by_id(db, book_id)
+
+        if not updated_reservations:
+            if book and book.status == "reserved":
+                book.status = "available"
+        elif was_notified:
             waiting = [
                 r for r in updated_reservations
                 if r.status == ReservationStatus.WAITING.value
@@ -181,10 +249,6 @@ class BorrowService:
             if waiting:
                 first_in_queue = min(waiting, key=lambda r: r.queue_position)
                 first_in_queue.status = ReservationStatus.NOTIFIED.value
-            else:
-                book = await book_repo.get_by_id(db, book_id)
-                if book and book.status == "reserved":
-                    book.status = "available"
 
         await db.commit()
         return MessageResponse(message="Bron muvaffaqiyatli bekor qilindi")

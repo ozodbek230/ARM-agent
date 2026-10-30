@@ -1,5 +1,6 @@
 # [Fayl maqsadi: API v1 routerlarini birlashtirish]
 from fastapi import APIRouter
+from backend.app.api.v1.agent import router as agent_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.books import router as books_router
 from backend.app.api.v1.borrows import router as borrows_router
@@ -14,3 +15,6 @@ api_router.include_router(books_router, prefix="/books", tags=["Books"])
 
 # 4-agent: Ijara va Bron domeni routeri
 api_router.include_router(borrows_router, prefix="/borrows", tags=["Borrows & Reservations"])
+
+# 5-agent: AI yordamchi agent routeri
+api_router.include_router(agent_router, prefix="/agent", tags=["AI Agent"])

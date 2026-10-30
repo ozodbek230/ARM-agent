@@ -54,7 +54,12 @@ class Settings(BaseSettings):
         "http://localhost:8000",
         "http://127.0.0.1:8000",
         "http://127.0.0.1:5500",
+        "null",
     ]
+
+    # HEMIS integratsiyasi (demo rejimida birinchi kirishda foydalanuvchi yaratiladi)
+    HEMIS_AUTO_REGISTER: bool = True
+    HEMIS_EMAIL_DOMAIN: str = "hemis.uz"
 
     # AI Agent
     GEMINI_API_KEY: str = ""

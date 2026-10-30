@@ -4,6 +4,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.book import Book
+from backend.app.models.borrow import Borrow, BorrowStatus, Reservation, ReservationStatus
 from backend.app.schemas.book import BookCreate, BookFilterParams, BookUpdate
 
 
@@ -122,6 +123,30 @@ class BookRepository:
         stmt = select(Book.genre).distinct().order_by(Book.genre.asc())
         result = await db.execute(stmt)
         return [row[0] for row in result.all() if row[0]]
+
+    async def has_active_loans(self, db: AsyncSession, book_id: int) -> bool:
+        """Kitobda faol ijara yoki navbat borligini tekshirish."""
+        borrow_count = await db.execute(
+            select(func.count())
+            .select_from(Borrow)
+            .where(
+                Borrow.book_id == book_id,
+                Borrow.status.in_(
+                    [BorrowStatus.ACTIVE.value, BorrowStatus.OVERDUE.value]
+                ),
+            )
+        )
+        reservation_count = await db.execute(
+            select(func.count())
+            .select_from(Reservation)
+            .where(
+                Reservation.book_id == book_id,
+                Reservation.status.in_(
+                    [ReservationStatus.WAITING.value, ReservationStatus.NOTIFIED.value]
+                ),
+            )
+        )
+        return bool((borrow_count.scalar() or 0) + (reservation_count.scalar() or 0))
 
 
 book_repo = BookRepository()

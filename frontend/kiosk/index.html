@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARM Ziyo — Kutubxona kioski</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles/kiosk.css" />
+</head>
+<body>
+  <div class="kiosk-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">ARM</div>
+        <div class="brand-text">
+          <h1>ARM Ziyo</h1>
+          <p>Axborot Resurs Markazi</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="clock" id="clock">
+          <strong>--:--</strong>
+          <span>--</span>
+        </div>
+        <button class="ai-button" id="openChat" type="button">
+          <span class="ai-dot"></span> AI yordamchi
+        </button>
+      </div>
+    </header>
+
+    <main class="kiosk-main">
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow">Kutubxona katalogi</span>
+          <h2>Kitobingizni toping</h2>
+          <p>Qidiring, javonini bilib oling va o'qishni boshlang.</p>
+        </div>
+        <div class="stats" id="stats">
+          <div class="stat">
+            <strong id="statTotal">—</strong>
+            <span>Kitoblar</span>
+          </div>
+          <div class="stat stat-green">
+            <strong id="statAvailable">—</strong>
+            <span>Bo'sh</span>
+          </div>
+          <div class="stat stat-gold">
+            <strong id="statGenres">—</strong>
+            <span>Janrlar</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="search-panel">
+        <label class="search-box">
+          <span class="search-icon">⌕</span>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Kitob nomi, muallifi yoki janrini yozing..."
+            autocomplete="off"
+          />
+        </label>
+        <div class="chips" id="genreChips"></div>
+      </section>
+
+      <section class="catalog">
+        <div class="section-head">
+          <h3>Kitoblar</h3>
+          <span id="resultCount">Yuklanmoqda...</span>
+        </div>
+        <div class="book-grid" id="bookGrid"></div>
+        <div class="empty" id="emptyState" hidden>
+          <strong>Kitob topilmadi</strong>
+          <p>Boshqa nom yoki janr bilan qidirib ko'ring. AI yordamchi ham taklif beradi.</p>
+          <button class="ghost-button" type="button" id="emptyChat">AI dan so'rash</button>
+        </div>
+      </section>
+
+      <section class="howto">
+        <div class="section-head">
+          <h3>Qanday buyurtma qilaman?</h3>
+          <span>Kiosk faqat ma'lumot uchun</span>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <span class="step-number">1</span>
+            <h4>Kitobni tanlang</h4>
+            <p>Katalogdan kerakli kitobni toping va holatini ko'ring.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">2</span>
+            <h4>Telefoningizdan kiring</h4>
+            <p><strong id="webUrl">/web/</strong> manziliga o'tib, HEMIS login va parolingiz bilan kiring.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">3</span>
+            <h4>Oling yoki navbatga yoziling</h4>
+            <p>Bo'sh kitobni darhol oling. Band bo'lsa, navbatga yoziling.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="kiosk-footer">
+      <span>Dushanba–Juma 08:30–18:00 · Shanba 09:00–15:00</span>
+      <span>Yakshanba dam olish kuni</span>
+    </footer>
+  </div>
+
+  <div class="modal" id="bookModal" hidden>
+    <div class="modal-backdrop" data-close="bookModal"></div>
+    <article class="modal-card book-detail" role="dialog" aria-modal="true">
+      <button class="modal-close" type="button" data-close="bookModal" aria-label="Yopish">×</button>
+      <div class="book-detail-top">
+        <span class="book-cover" id="detailCover">ARM</span>
+        <div>
+          <span class="eyebrow" id="detailGenre">Janr</span>
+          <h2 id="detailTitle">Kitob nomi</h2>
+          <p id="detailAuthor">Muallif</p>
+          <span id="detailStatus" class="status">Holat</span>
+        </div>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>Nashr yili</dt><dd id="detailYear">—</dd></div>
+        <div><dt>Javon</dt><dd id="detailShelf">—</dd></div>
+      </dl>
+      <p class="detail-description" id="detailDescription"></p>
+      <div class="detail-actions">
+        <button class="ai-button" type="button" id="askAboutBook">AI dan so'rash</button>
+        <button class="ghost-button" type="button" data-close="bookModal">Yopish</button>
+      </div>
+    </article>
+  </div>
+
+  <div class="modal chat-modal" id="chatModal" hidden>
+    <div class="modal-backdrop" data-close="chatModal"></div>
+    <article class="chat-card" role="dialog" aria-modal="true">
+      <header class="chat-head">
+        <div>
+          <span class="eyebrow">ARM Ziyo</span>
+          <h2>AI kutubxona yordamchisi</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="chatModal" aria-label="Yopish">×</button>
+      </header>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-bubble bot">
+          Assalomu alaykum! Men ARM Ziyo. Kitob qidirish, joylashuvini aniqlash yoki kutubxona qoidalari bo'yicha yordam beraman.
+        </div>
+      </div>
+      <div class="chat-quick" id="chatQuick">
+        <button type="button" data-question="Kutubxona qachon ochiq?">Ish vaqti</button>
+        <button type="button" data-question="Dasturlash bo'yicha kitob bormi?">Dasturlash kitoblari</button>
+        <button type="button" data-question="Navbat qanday ishlaydi?">Navbat qoidalari</button>
+        <button type="button" data-question="Kitoblar qayerda joylashgan?">Javonlar</button>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" placeholder="Savolingizni yozing..." autocomplete="off" />
+        <button class="send-button" type="submit">Yuborish</button>
+      </form>
+    </article>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/api.js"></script>
+  <script src="./scripts/kiosk.js"></script>
+</body>
+</html>

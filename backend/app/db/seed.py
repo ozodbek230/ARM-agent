@@ -45,6 +45,24 @@ async def seed_admin() -> None:
             )
             session.add(student)
 
+        # 3. Kutubxonachi (librarian) hisobini yaratish
+        librarian_query = select(User).where(
+            or_(User.email == "librarian@arm.uz", User.username == "librarian")
+        )
+        librarian_result = await session.execute(librarian_query)
+        existing_librarian = librarian_result.scalar_one_or_none()
+
+        if existing_librarian is None:
+            librarian = User(
+                email="librarian@arm.uz",
+                username="librarian",
+                full_name="Kutubxonachi",
+                hashed_password=hash_password("librarian123"),
+                role=UserRole.LIBRARIAN,
+                is_active=True,
+            )
+            session.add(librarian)
+
         await session.commit()
 
 

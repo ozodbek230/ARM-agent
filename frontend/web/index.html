@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARM Ziyo — Talabalar portali</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles/web.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#catalog">
+      <span class="brand-mark">ARM</span>
+      <span class="brand-text">
+        <strong>ARM Ziyo</strong>
+        <small>Talabalar portali</small>
+      </span>
+    </a>
+    <nav class="nav" id="mainNav">
+      <button class="nav-link active" type="button" data-view="catalog">Katalog</button>
+      <button class="nav-link" type="button" data-view="borrows">Mening kitoblarim</button>
+      <button class="nav-link" type="button" data-view="reservations">Navbatlarim</button>
+    </nav>
+    <div class="user-area" id="userArea">
+      <button class="btn btn-primary" id="loginButton" type="button">HEMIS bilan kirish</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero-card" id="heroCard">
+      <div>
+        <span class="eyebrow">Kutubxona xizmati</span>
+        <h1>Kitobingizni uydan turib band qiling</h1>
+        <p>
+          HEMIS login va parolingiz bilan kiring, kutubxonadagi kitoblarni ko'ring,
+          bo'sh kitobni oling yoki band kitobga navbatga yoziling.
+        </p>
+      </div>
+      <div class="hero-note">
+        <strong>14 kun</strong>
+        <span>ijara muddati</span>
+        <strong>3 ta</strong>
+        <span>bir vaqtda kitob</span>
+      </div>
+    </section>
+
+    <section class="toolbar" id="catalogToolbar">
+      <label class="search-box">
+        <span>⌕</span>
+        <input id="searchInput" type="search" placeholder="Kitob nomi, muallifi yoki janri..." autocomplete="off" />
+      </label>
+      <select id="genreSelect" aria-label="Janr">
+        <option value="">Barcha janrlar</option>
+      </select>
+      <select id="statusSelect" aria-label="Holat">
+        <option value="">Barcha holatlar</option>
+        <option value="available">Bo'sh</option>
+        <option value="borrowed">Band</option>
+        <option value="reserved">Navbatda</option>
+      </select>
+      <button class="btn btn-ghost" id="refreshButton" type="button">Yangilash</button>
+    </section>
+
+    <section class="view" id="catalogView">
+      <div class="section-head">
+        <h2>Katalog</h2>
+        <span id="catalogCount">Yuklanmoqda...</span>
+      </div>
+      <div class="book-grid" id="bookGrid"></div>
+      <div class="empty" id="catalogEmpty" hidden>
+        <strong>Kitob topilmadi</strong>
+        <p>Qidiruvni o'zgartirib ko'ring yoki boshqa janrni tanlang.</p>
+      </div>
+    </section>
+
+    <section class="view" id="borrowsView" hidden>
+      <div class="section-head">
+        <h2>Mening kitoblarim</h2>
+        <span id="borrowsCount"></span>
+      </div>
+      <div class="stack" id="borrowsList"></div>
+      <div class="empty" id="borrowsEmpty" hidden>
+        <strong>Hozircha kitob olmadingiz</strong>
+        <p>Katalogdan kitob tanlab, «Olish» tugmasini bosing.</p>
+      </div>
+    </section>
+
+    <section class="view" id="reservationsView" hidden>
+      <div class="section-head">
+        <h2>Navbatlarim</h2>
+        <span id="reservationsCount"></span>
+      </div>
+      <div class="stack" id="reservationsList"></div>
+      <div class="empty" id="reservationsEmpty" hidden>
+        <strong>Navbatda turgan kitobingiz yo'q</strong>
+        <p>Band kitobni tanlab, «Navbatga yozilish» tugmasini bosing.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <span>ARM Ziyo · Axborot Resurs Markazi</span>
+    <span>Dushanba–Juma 08:30–18:00 · Shanba 09:00–15:00</span>
+  </footer>
+
+  <div class="modal" id="bookModal" hidden>
+    <div class="modal-backdrop" data-close="bookModal"></div>
+    <article class="modal-card" role="dialog" aria-modal="true">
+      <button class="modal-close" type="button" data-close="bookModal" aria-label="Yopish">×</button>
+      <div class="detail-top">
+        <div class="book-cover" id="detailCover">ARM</div>
+        <div class="detail-copy">
+          <span class="eyebrow" id="detailGenre">Janr</span>
+          <h2 id="detailTitle">Kitob nomi</h2>
+          <p id="detailAuthor">Muallif</p>
+          <span id="detailStatus" class="status">Holat</span>
+        </div>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>Nashr yili</dt><dd id="detailYear">—</dd></div>
+        <div><dt>Javon</dt><dd id="detailShelf">—</dd></div>
+      </dl>
+      <p class="detail-description" id="detailDescription"></p>
+      <div class="detail-actions" id="detailActions"></div>
+    </article>
+  </div>
+
+  <div class="modal" id="authModal" hidden>
+    <div class="modal-backdrop" data-close="authModal"></div>
+    <article class="modal-card auth-card" role="dialog" aria-modal="true">
+      <button class="modal-close" type="button" data-close="authModal" aria-label="Yopish">×</button>
+      <span class="eyebrow">ARM Ziyo</span>
+      <h2>HEMIS orqali kirish</h2>
+      <p>HEMIS logini va parolingizni kiriting. Birinchi marta kirganda hisob avtomatik yaratiladi.</p>
+      <form id="authForm" class="auth-form">
+        <label>
+          HEMIS login
+          <input id="authLogin" type="text" minlength="3" autocomplete="username" required />
+        </label>
+        <label>
+          Parol
+          <input id="authPassword" type="password" minlength="6" autocomplete="current-password" required />
+        </label>
+        <label>
+          To'liq ism (ixtiyoriy)
+          <input id="authFullName" type="text" autocomplete="name" />
+        </label>
+        <button class="btn btn-primary" type="submit" id="authSubmit">Kirish</button>
+      </form>
+      <p class="hint">Demo hisoblar: <strong>talaba / talaba123</strong> yoki <strong>admin / admin123</strong>.</p>
+    </article>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/api.js"></script>
+  <script src="./scripts/web.js"></script>
+</body>
+</html>
