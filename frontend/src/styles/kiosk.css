@@ -1,0 +1,218 @@
+/* ── Kiosk ekrani — Apple minimalizm ───────────────────────────────────
+   To'liq ekranli, sensorli kiosk uchun mo'ljallangan vizual uslub.
+   Asos: keng bo'shliq, nozik chegaralar, yumshoq soyalar, SF Pro tipografiyasi.
+   ──────────────────────────────────────────────────────────────────── */
+
+.kiosk-root {
+  /* Apple tizim tipografiyasi */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", Inter, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+
+/* Sensorli ekranda tasodifiy tanlash va matn ajratishning oldini olish. */
+.kiosk-root button,
+.kiosk-root a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Kiosk foni: juda och kulrang, deyarli oq — Apple Marketing saytlari uslubi. */
+.kiosk-bg {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0, 113, 227, 0.06), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, rgba(94, 92, 230, 0.04), transparent 70%),
+    #fbfbfd;
+}
+
+.kiosk-text-title {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.kiosk-text-large {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+/* Shishasimon karta — Apple karta va panellaridagi kabi nozik. */
+.kiosk-card {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.055);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.02),
+    0 8px 30px -18px rgba(0, 0, 0, 0.18);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kiosk-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 113, 227, 0.22);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.02),
+    0 18px 44px -18px rgba(0, 82, 204, 0.28);
+}
+
+.kiosk-card-interactive:active {
+  transform: scale(0.99);
+}
+
+/* Asosiy tugma — Apple "blue action button" uslubi. */
+.kiosk-action {
+  background: linear-gradient(180deg, #0a84ff 0%, #0071e3 100%);
+  color: #fff;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.06),
+    0 8px 24px -10px rgba(0, 113, 227, 0.55);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.2s ease;
+}
+
+.kiosk-action:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.06),
+    0 12px 30px -10px rgba(0, 113, 227, 0.65);
+}
+
+.kiosk-action:active {
+  transform: scale(0.975);
+}
+
+.kiosk-action:disabled {
+  filter: grayscale(0.3);
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+/* Klaviatura — Apple raqamli klaviaturasining yumshoq tugmalari. */
+.kiosk-key {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04), 0 3px 8px -4px rgba(0, 0, 0, 0.15);
+  transition:
+    background 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease;
+}
+
+.kiosk-key:hover {
+  background: #fff;
+}
+
+.kiosk-key:active {
+  transform: scale(0.94);
+  background: #e8f2ff;
+}
+
+/* Janr filtri — Apple segmented control uslubi. */
+.kiosk-chip {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  color: #4b5563;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+
+.kiosk-chip:hover {
+  background: #fff;
+  color: #111827;
+}
+
+.kiosk-chip:active {
+  transform: scale(0.96);
+}
+
+.kiosk-chip[data-active="true"] {
+  background: #1d1d1f;
+  border-color: #1d1d1f;
+  color: #fff;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* Qidiruv maydoni. */
+.kiosk-search {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.kiosk-search:focus-within {
+  background: #fff;
+  border-color: rgba(0, 113, 227, 0.45);
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1);
+}
+
+/* Klaviatura chiqishi animatsiyasi. */
+@keyframes kioskKeyboardIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kiosk-keyboard-in {
+  animation: kioskKeyboardIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kioskFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kiosk-fade-up {
+  animation: kioskFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Uyqu rejimi indikatori — sekin nafas oladigan nuqta. */
+@keyframes kioskBreath {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.kiosk-breath {
+  animation: kioskBreath 2.4s ease-in-out infinite;
+}
+
+/* Keng ekranlarda kiosk kontenti cheklanadi — Apple saytlaridagi kabi. */
+.kiosk-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}

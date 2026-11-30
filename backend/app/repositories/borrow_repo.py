@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.models.book import Book
 from backend.app.models.borrow import Borrow, BorrowStatus, Reservation, ReservationStatus
+from backend.app.models.user import User
 
 
 class BorrowRepository:
@@ -58,6 +60,116 @@ class BorrowRepository:
             )
         )
         return result.scalar() or 0
+
+    async def try_acquire_book(
+        self, db: AsyncSession, book_id: int, allowed_statuses: tuple[str, ...]
+    ) -> bool:
+        """Kitobni atomik tarzda band qilish (race condition himoyasi).
+
+        Faqat kutilgan holatda bo'lganda 'borrowed' ga o'zgartiradi va True qaytaradi.
+        """
+        result = await db.execute(
+            update(Book)
+            .where(Book.id == book_id, Book.status.in_(allowed_statuses))
+            .values(status="borrowed")
+        )
+        return (result.rowcount or 0) == 1
+
+    async def release_book(self, db: AsyncSession, book_id: int, status: str) -> None:
+        """Kitob holatini qaytarish/qayta belgilash (qaytarish va bekor qilish uchun)."""
+        await db.execute(
+            update(Book).where(Book.id == book_id).values(status=status)
+        )
+
+    async def count_active_reservations(self, db: AsyncSession, book_id: int) -> int:
+        """Kitobdagi faol bronlar soni."""
+        result = await db.execute(
+            select(func.count())
+            .select_from(Reservation)
+            .where(
+                Reservation.book_id == book_id,
+                Reservation.status.in_(
+                    [ReservationStatus.WAITING.value, ReservationStatus.NOTIFIED.value]
+                ),
+            )
+        )
+        return result.scalar() or 0
+
+    async def extend_due_date(
+        self, db: AsyncSession, borrow: Borrow, days: int
+    ) -> Borrow:
+        """Ijara muddatini uzaytirish."""
+        borrow.due_date = borrow.due_date + timedelta(days=days)
+        if borrow.status == BorrowStatus.OVERDUE.value:
+            borrow.status = BorrowStatus.ACTIVE.value
+        await db.flush()
+        await db.refresh(borrow)
+        return borrow
+
+    async def get_all_borrows(
+        self, db: AsyncSession, skip: int = 0, limit: int = 20
+    ) -> tuple[list[Borrow], int]:
+        """Barcha ijaralar (admin/librarian uchun)."""
+        total_res = await db.execute(select(func.count()).select_from(Borrow))
+        total = total_res.scalar() or 0
+        result = await db.execute(
+            select(Borrow)
+            .order_by(Borrow.borrow_date.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(result.scalars().all()), total
+
+    async def get_all_reservations(
+        self, db: AsyncSession, skip: int = 0, limit: int = 20
+    ) -> tuple[list[Reservation], int]:
+        """Barcha bronlar (admin/librarian uchun)."""
+        total_res = await db.execute(select(func.count()).select_from(Reservation))
+        total = total_res.scalar() or 0
+        result = await db.execute(
+            select(Reservation)
+            .order_by(Reservation.reserved_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(result.scalars().all()), total
+
+    async def get_stats(self, db: AsyncSession) -> dict[str, int]:
+        """Baza darajasidagi statistika."""
+        async def count(model) -> int:
+            result = await db.execute(select(func.count()).select_from(model))
+            return result.scalar() or 0
+
+        active_borrows_res = await db.execute(
+            select(func.count()).select_from(Borrow).where(
+                Borrow.returned_date.is_(None),
+                Borrow.status.in_(
+                    [BorrowStatus.ACTIVE.value, BorrowStatus.OVERDUE.value]
+                ),
+            )
+        )
+        overdue_res = await db.execute(
+            select(func.count()).select_from(Borrow).where(
+                Borrow.returned_date.is_(None),
+                Borrow.due_date < datetime.now(timezone.utc),
+            )
+        )
+        active_reservations_res = await db.execute(
+            select(func.count()).select_from(Reservation).where(
+                Reservation.status.in_(
+                    [ReservationStatus.WAITING.value, ReservationStatus.NOTIFIED.value]
+                )
+            )
+        )
+        return {
+            "total_users": await count(User),
+            "total_books": await count(Book),
+            "total_borrows": await count(Borrow),
+            "active_borrows": active_borrows_res.scalar() or 0,
+            "overdue_borrows": overdue_res.scalar() or 0,
+            "total_reservations": await count(Reservation),
+            "active_reservations": active_reservations_res.scalar() or 0,
+        }
 
     async def mark_overdue_borrows(self, db: AsyncSession) -> int:
         """Muddati o'tgan faol ijaralarni 'overdue' holatiga o'tkazish."""

@@ -2,20 +2,24 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
-from backend.app.models.borrow import ReservationStatus
+from backend.app.models.borrow import BorrowStatus, ReservationStatus
 from backend.app.models.user import User
+from backend.app.repositories.user_repo import user_repo
 from backend.app.repositories.book_repo import book_repo
 from backend.app.repositories.borrow_repo import borrow_repo
 from backend.app.schemas.borrow import (
     BorrowCreate,
     BorrowListResponse,
     BorrowResponse,
+    ExtendRequest,
     ReservationCreate,
     ReservationListResponse,
     ReservationResponse,
     ReturnRequest,
+    StatsResponse,
 )
 from backend.app.schemas.common import MessageResponse
+from backend.app.schemas.user import UserResponse
 
 MAX_ACTIVE_BORROWS = 3
 
@@ -70,6 +74,18 @@ class BorrowService:
                 detail=f"Bir vaqtda maksimal {MAX_ACTIVE_BORROWS} ta kitob olish mumkin."
             )
 
+        # Atomik qulflash: ikki so'rov bir vaqtda bo'sh kitobni olishga urinsa,
+        # faqat bittasi muvaffaqiyatli bo'ladi (UPDATE ... WHERE status).
+        allowed = (book.status,) if book.status in ("available", "reserved") else ()
+        if not await borrow_repo.try_acquire_book(db, book.id, allowed):
+            await db.rollback()
+            raise BadRequestError(
+                detail="Kitob hozirda band yoki navbatda. Iltimos, qaytadan urinib ko'ring."
+            )
+
+        # ORM obyekti ham yangi holatni aks ettirsin (commit paytida eski qiymat qayta yozilmasligi uchun)
+        book.status = "borrowed"
+
         borrow = await borrow_repo.create_borrow(
             db, user_id=user_id, book_id=borrow_in.book_id, days=borrow_in.days
         )
@@ -80,7 +96,6 @@ class BorrowService:
                 db, book.id, user_reservation.queue_position
             )
 
-        book.status = "borrowed"
         await db.commit()
         await db.refresh(borrow)
 
@@ -158,6 +173,48 @@ class BorrowService:
             items=[BorrowResponse.model_validate(b) for b in borrows],
             total=len(borrows),
         )
+
+    async def get_all_borrows(
+        self, db: AsyncSession, skip: int = 0, limit: int = 20
+    ) -> BorrowListResponse:
+        """Barcha ijaralar ro'yxati (Admin/Librarian uchun)."""
+        borrows, total = await borrow_repo.get_all_borrows(db, skip, limit)
+        return BorrowListResponse(
+            items=[BorrowResponse.model_validate(b) for b in borrows],
+            total=total,
+        )
+
+    async def extend_loan(
+        self, db: AsyncSession, current_user: User, extend_in: ExtendRequest
+    ) -> BorrowResponse:
+        """Ijara muddatini uzaytirish."""
+        borrow = None
+        if extend_in.borrow_id:
+            borrow = await borrow_repo.get_borrow_by_id(db, extend_in.borrow_id)
+        elif extend_in.book_id:
+            borrow = await borrow_repo.get_active_borrow_by_book(db, extend_in.book_id)
+
+        if not borrow:
+            raise NotFoundError(detail="Ijara yozuvi topilmadi")
+        if borrow.status == BorrowStatus.RETURNED.value:
+            raise BadRequestError(detail="Qaytarilgan ijarani uzaytirib bo'lmaydi")
+
+        user_role = current_user.role if isinstance(current_user.role, str) else current_user.role.value
+        if user_role not in ("admin", "librarian"):
+            if borrow.user_id != current_user.id:
+                raise ForbiddenError(
+                    detail="Faqat o'zingiz olgan kitobning muddatini uzaytira olasingiz"
+                )
+
+        # Navbat bor bo'lsa, muddat uzaytirish boshqalarning huquqini buzadi
+        if await borrow_repo.count_active_reservations(db, borrow.book_id):
+            raise BadRequestError(
+                detail="Kitob navbatda, muddatni uzaytirib bo'lmaydi"
+            )
+
+        borrow = await borrow_repo.extend_due_date(db, borrow, extend_in.days)
+        await db.commit()
+        return BorrowResponse.model_validate(borrow)
 
     # ─── RESERVATION ───────────────────────────────────────────────────────────
 
@@ -262,6 +319,29 @@ class BorrowService:
             items=[ReservationResponse.model_validate(r) for r in reservations],
             total=len(reservations),
         )
+
+    async def get_all_reservations(
+        self, db: AsyncSession, skip: int = 0, limit: int = 20
+    ) -> ReservationListResponse:
+        """Barcha bronlar ro'yxati (Admin/Librarian uchun)."""
+        reservations, total = await borrow_repo.get_all_reservations(db, skip, limit)
+        return ReservationListResponse(
+            items=[ReservationResponse.model_validate(r) for r in reservations],
+            total=total,
+        )
+
+    # ─── ADMIN ──────────────────────────────────────────────────────────────────
+
+    async def get_all_users(
+        self, db: AsyncSession, skip: int = 0, limit: int = 20
+    ) -> tuple[list[UserResponse], int]:
+        """Barcha foydalanuvchilar ro'yxati (Admin/Librarian uchun)."""
+        users, total = await user_repo.get_all(db, skip, limit)
+        return [UserResponse.model_validate(u) for u in users], total
+
+    async def get_stats(self, db: AsyncSession) -> StatsResponse:
+        """Baza darajasidagi statistika (Admin/Librarian uchun)."""
+        return StatsResponse(**await borrow_repo.get_stats(db))
 
 
 borrow_service = BorrowService()

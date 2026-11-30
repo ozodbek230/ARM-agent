@@ -1,11 +1,18 @@
 # [Fayl maqsadi: Kitoblar uchun Data Access Layer (Repository)]
+import re
 from typing import Any
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, exists
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.book import Book
 from backend.app.models.borrow import Borrow, BorrowStatus, Reservation, ReservationStatus
 from backend.app.schemas.book import BookCreate, BookFilterParams, BookUpdate
+
+
+def normalize_search_text(value: str) -> str:
+    """O'zbekcha apostroflar va boshqa tinish belgilarini standartlashtirish."""
+    normalized = value.strip().lower().replace("‘", "'").replace("ʻ", "'").replace("ʼ", "'")
+    return re.sub(r"\s+", " ", normalized)
 
 
 class BookRepository:
@@ -67,19 +74,29 @@ class BookRepository:
         conditions = []
 
         if filters.query and filters.query.strip():
-            q_clean = filters.query.strip().lower()
+            q_clean = normalize_search_text(filters.query)
             conditions.append(
                 or_(
                     func.lower(Book.title).contains(q_clean),
                     func.lower(Book.author).contains(q_clean),
+                    func.lower(Book.genre).contains(q_clean),
+                    func.lower(Book.description).contains(q_clean),
                 )
             )
 
         if filters.genre and filters.genre.strip():
-            conditions.append(func.lower(Book.genre).contains(filters.genre.strip().lower()))
+            genre_clean = normalize_search_text(filters.genre)
+            conditions.append(
+                or_(
+                    func.lower(Book.genre).contains(genre_clean),
+                    func.lower(Book.description).contains(genre_clean),
+                )
+            )
 
         if filters.author and filters.author.strip():
-            conditions.append(func.lower(Book.author).contains(filters.author.strip().lower()))
+            conditions.append(
+                func.lower(Book.author).contains(normalize_search_text(filters.author))
+            )
 
         if filters.status and filters.status.strip():
             conditions.append(Book.status == filters.status.strip().lower())
@@ -118,6 +135,47 @@ class BookRepository:
 
         return books, total
 
+    async def search_keywords(
+        self,
+        db: AsyncSession,
+        tokens: list[str],
+        genre: str | None = None,
+        limit: int = 5,
+    ) -> list[Book]:
+        """AI agent uchun: bir nechta kalit so'zni bitta SQL so'rovida qidirish.
+
+        Kalit so'zlar faqat nom/muallif bo'yicha qidiriladi; janr alohida parametr
+        sifatida kelganda qo'shimcha shart sifatida ishlatiladi. Bu tasodifiy
+        janr mosligi tufayli noto'g'ri kitob tavsiya qilinishining oldini oladi.
+        """
+        if not tokens and not genre:
+            return []
+
+        conditions = []
+        for token in tokens:
+            clean = normalize_search_text(token)
+            conditions.append(
+                or_(
+                    func.lower(Book.title).contains(clean),
+                    func.lower(Book.author).contains(clean),
+                )
+            )
+        if not conditions and genre:
+            clean_genre = normalize_search_text(genre)
+            conditions.append(func.lower(Book.genre).contains(clean_genre))
+
+        stmt = select(Book)
+        if conditions:
+            stmt = stmt.where(or_(*conditions))
+        if genre and tokens:
+            # Janr qo'shimcha filtr: topilgan kitoblar shu janrda bo'lishi kerak
+            stmt = stmt.where(
+                func.lower(Book.genre).contains(normalize_search_text(genre))
+            )
+        stmt = stmt.order_by(Book.id.asc()).limit(limit)
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
     async def get_all_genres(self, db: AsyncSession) -> list[str]:
         """Bazadagi mavjud barcha unikal janrlar ro'yxatini qaytarish."""
         stmt = select(Book.genre).distinct().order_by(Book.genre.asc())
@@ -126,27 +184,26 @@ class BookRepository:
 
     async def has_active_loans(self, db: AsyncSession, book_id: int) -> bool:
         """Kitobda faol ijara yoki navbat borligini tekshirish."""
-        borrow_count = await db.execute(
-            select(func.count())
-            .select_from(Borrow)
-            .where(
+        borrow_exists = exists(
+            select(Borrow.id).where(
                 Borrow.book_id == book_id,
                 Borrow.status.in_(
                     [BorrowStatus.ACTIVE.value, BorrowStatus.OVERDUE.value]
                 ),
             )
         )
-        reservation_count = await db.execute(
-            select(func.count())
-            .select_from(Reservation)
-            .where(
+        reservation_exists = exists(
+            select(Reservation.id).where(
                 Reservation.book_id == book_id,
                 Reservation.status.in_(
                     [ReservationStatus.WAITING.value, ReservationStatus.NOTIFIED.value]
                 ),
             )
         )
-        return bool((borrow_count.scalar() or 0) + (reservation_count.scalar() or 0))
+        result = await db.execute(
+            select(or_(borrow_exists, reservation_exists))
+        )
+        return bool(result.scalar_one())
 
 
 book_repo = BookRepository()

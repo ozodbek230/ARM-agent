@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@import "./styles/accents.css";
+@import "./styles/animations.css";
+@import "./styles/kiosk.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink-950: #05070f;
+  --color-ink-900: #070b16;
+  --color-ink-850: #0a1020;
+  --color-ink-800: #0e1526;
+  --color-ink-700: #16203a;
+
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #2563eb;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-brand-800: #1e3a8a;
+  --color-brand-900: #172554;
+
+  --color-accent-400: #22d3ee;
+  --color-accent-500: #06b6d4;
+  --color-violet-400: #a78bfa;
+
+  --radius-4xl: 2rem;
+  --radius-5xl: 2.75rem;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[#f3f6fc] text-slate-900 antialiased;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+  }
+
+  .dark body {
+    @apply bg-ink-900 text-slate-100;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand-500) 32%, transparent);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, currentColor 18%, transparent);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply border border-white/60 bg-white/65 shadow-[0_20px_60px_-32px_rgba(15,23,42,0.45)] backdrop-blur-xl;
+  }
+  .dark .glass {
+    @apply border-white/10 bg-white/[0.045] shadow-[0_28px_80px_-40px_rgba(0,0,0,0.95)];
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-brand-600 via-brand-500 to-accent-500 bg-clip-text text-transparent;
+  }
+  .dark .text-gradient {
+    @apply from-brand-300 via-brand-400 to-accent-400;
+  }
+
+  /* Fon qatlami — statik gradient "mesh" (tema ranglariga moslashadi) */
+  .app-bg-mesh {
+    background-image:
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--color-brand-500) 13%, transparent) 0%,
+        transparent 46%
+      ),
+      linear-gradient(
+        225deg,
+        color-mix(in oklab, var(--color-accent-500) 10%, transparent) 0%,
+        transparent 50%
+      ),
+      linear-gradient(
+        0deg,
+        color-mix(in oklab, var(--color-violet-400) 9%, transparent) 0%,
+        transparent 44%
+      );
+  }
+  .dark .app-bg-mesh {
+    background-image:
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--color-brand-500) 24%, transparent) 0%,
+        transparent 52%
+      ),
+      linear-gradient(
+        225deg,
+        color-mix(in oklab, var(--color-accent-500) 18%, transparent) 0%,
+        transparent 55%
+      ),
+      linear-gradient(
+        0deg,
+        color-mix(in oklab, var(--color-violet-400) 16%, transparent) 0%,
+        transparent 50%
+      );
+  }
+
+  /* Nozik chiziqli to'r — pastga qarab so'nadi */
+  .app-bg-grid {
+    background-image:
+      linear-gradient(to right, rgba(100, 116, 139, 0.09) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(100, 116, 139, 0.09) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+  }
+  .dark .app-bg-grid {
+    background-image:
+      linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  }
+
+  .animate-float-slow {
+    animation: floatSlow 9s ease-in-out infinite;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

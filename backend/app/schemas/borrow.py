@@ -54,3 +54,19 @@ class ReservationResponse(BaseModel):
 class ReservationListResponse(BaseModel):
     items: list[ReservationResponse]
     total: int
+
+
+class ExtendRequest(BaseModel):
+    borrow_id: int | None = Field(default=None, description="Ijara yozuvi ID si")
+    book_id: int | None = Field(default=None, description="Ijara qilingan kitob ID si")
+    days: int = Field(default=7, ge=1, le=30, description="Uzaytirish muddati (kunlar soni)")
+
+
+class StatsResponse(BaseModel):
+    total_users: int
+    total_books: int
+    total_borrows: int
+    active_borrows: int
+    overdue_borrows: int
+    total_reservations: int
+    active_reservations: int

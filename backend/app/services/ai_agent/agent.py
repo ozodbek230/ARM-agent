@@ -68,15 +68,26 @@ class LibraryAgent:
     def _status_text(self, book: Book) -> str:
         return STATUS_LABELS.get(book.status, book.status)
 
-    async def _try_llm(self, text: str, context_books: list[Book]) -> str | None:
+    async def _try_llm(
+        self,
+        text: str,
+        context_books: list[Book],
+        history: list[dict[str, str]] | None = None,
+    ) -> str | None:
         if not settings.GEMINI_API_KEY:
             return None
 
         context = "\n".join(
             f"- {book.title} | {book.author} | {book.status} | {book.shelf_location}"
             for book in context_books
+        ) or "(bazada mos kitob topilmadi)"
+        history_text = "\n".join(
+            f"{item['role']}: {item['content']}" for item in (history or [])
         )
-        prompt = f"{SYSTEM_PROMPT}\n\nBazadagi kitoblar:\n{context}\n\nFoydalanuvchi: {text}"
+        prompt = (
+            f"{SYSTEM_PROMPT}\n\nBazadagi kitoblar:\n{context}\n\n"
+            f"Suhbat tarixi:\n{history_text or '(yoq)'}\n\nFoydalanuvchi: {text}"
+        )
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{settings.AI_MODEL}:generateContent"
@@ -98,6 +109,7 @@ class LibraryAgent:
     async def chat(self, db: AsyncSession, request: ChatRequest) -> ChatResponse:
         session_id = request.session_id or uuid.uuid4().hex
         text = request.message.strip()
+        history = memory.get(session_id)
         intent = self._detect_intent(text)
         books: list[Book] = []
         response_text = FALLBACK_TEXT
@@ -159,12 +171,13 @@ class LibraryAgent:
             if books:
                 response_text = f"Bazadan {len(books)} ta kitob topdim:"
             else:
-                llm_response = await self._try_llm(text, books)
-                if llm_response:
-                    response_text = llm_response
-                else:
-                    books = await tools.tool_get_recommendations(db, limit=3)
-                    response_text = FALLBACK_TEXT
+                books = await tools.tool_get_recommendations(db, limit=3)
+                response_text = FALLBACK_TEXT
+
+        # Gemini sozlangan bo'lsa, barcha savollarda xotira va bazadagi kitoblar bilan javob berishga harakat qilamiz.
+        llm_response = await self._try_llm(text, books, history)
+        if llm_response:
+            response_text = llm_response
 
         memory.add(session_id, "user", text)
         memory.add(session_id, "assistant", response_text)

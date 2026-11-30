@@ -47,6 +47,8 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./arm.db"
+    # SQL so'rovlarini loglash: DEBUG dan mustaqil (ishlab chiqarishda ham yoniq bo'lib qolmasligi uchun)
+    DATABASE_ECHO: bool = False
 
     # CORS
     BACKEND_CORS_ORIGINS: Annotated[list[str], BeforeValidator(_parse_cors_origins)] = [

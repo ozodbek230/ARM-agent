@@ -1,7 +1,7 @@
 # [Fayl maqsadi: Ijara (Borrow) va Bron (Reservation) SQLAlchemy modellari]
 from datetime import datetime, timezone
 from enum import Enum as PyEnum
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.db.base import Base
@@ -22,6 +22,12 @@ class ReservationStatus(str, PyEnum):
 
 class Borrow(Base):
     __tablename__ = "borrows"
+    __table_args__ = (
+        Index("ix_borrows_status", "status"),
+        Index("ix_borrows_due_date", "due_date"),
+        Index("ix_borrows_book_status", "book_id", "status"),
+        Index("ix_borrows_user_status", "user_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
@@ -56,6 +62,11 @@ class Borrow(Base):
 
 class Reservation(Base):
     __tablename__ = "reservations"
+    __table_args__ = (
+        Index("ix_reservations_status", "status"),
+        Index("ix_reservations_book_status", "book_id", "status"),
+        Index("ix_reservations_user_status", "user_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(

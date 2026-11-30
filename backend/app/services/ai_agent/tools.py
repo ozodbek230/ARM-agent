@@ -9,6 +9,16 @@ from backend.app.repositories.book_repo import book_repo
 from backend.app.schemas.book import BookFilterParams
 from backend.app.services.ai_agent.prompts import FAQ_ITEMS
 
+
+__all__ = [
+    "extract_keywords",
+    "tool_search_books",
+    "tool_check_availability",
+    "tool_get_recommendations",
+    "tool_get_genres",
+    "tool_library_faq",
+]
+
 STOPWORDS = {
     "salom", "assalomu", "alaykum", "rahmat", "iltimos", "menga", "meni",
     "kitob", "kitoblar", "kitobni", "kitoblarini", "bormi", "kerak", "kerakmi",
@@ -45,36 +55,8 @@ async def tool_search_books(
     if not tokens and not genre:
         return []
 
-    found: dict[int, Book] = {}
-    filters_list: list[BookFilterParams] = []
-
-    if genre:
-        filters_list.append(
-            BookFilterParams(
-                genre=genre,
-                limit=limit,
-                sort_by="title",
-                order="asc",
-            )
-        )
-
-    for token in tokens[:4]:
-        filters_list.append(
-            BookFilterParams(
-                query=token,
-                genre=genre,
-                limit=limit,
-                sort_by="title",
-                order="asc",
-            )
-        )
-
-    for filters in filters_list:
-        items, _ = await book_repo.search_and_filter(db, filters)
-        for book in items:
-            found[book.id] = book
-
-    return list(found.values())[:limit]
+    # Bitta DB so'rovi: barcha tokenlar OR bilan birlashtiriladi.
+    return await book_repo.search_keywords(db, tokens[:4], genre=genre, limit=limit)
 
 
 async def tool_check_availability(

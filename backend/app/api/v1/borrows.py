@@ -1,6 +1,6 @@
 # [Fayl maqsadi: Ijara va bron REST API endpointlari]
 from typing import Annotated
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.dependencies import (
@@ -13,12 +13,15 @@ from backend.app.schemas.borrow import (
     BorrowCreate,
     BorrowListResponse,
     BorrowResponse,
+    ExtendRequest,
     ReservationCreate,
     ReservationListResponse,
     ReservationResponse,
     ReturnRequest,
+    StatsResponse,
 )
 from backend.app.schemas.common import MessageResponse
+from backend.app.schemas.user import UserResponse
 from backend.app.services.borrow_service import borrow_service
 
 router = APIRouter()
@@ -69,6 +72,51 @@ async def get_my_borrows(
 
 
 @router.get(
+    "/all",
+    response_model=BorrowListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Barcha ijaralar (Admin/Librarian)",
+    description="Tizimdagi barcha ijara yozuvlari, sahifalash bilan.",
+    dependencies=[Depends(check_role(["admin", "librarian"]))],
+)
+async def get_all_borrows(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> BorrowListResponse:
+    return await borrow_service.get_all_borrows(db, skip, limit)
+
+
+@router.get(
+    "/stats",
+    response_model=StatsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Kutubxona statistikasi (Admin/Librarian)",
+    description="Foydalanuvchilar, kitoblar, ijaralar va bronlar bo'yicha umumiy ko'rsatkichlar.",
+    dependencies=[Depends(check_role(["admin", "librarian"]))],
+)
+async def get_stats(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StatsResponse:
+    return await borrow_service.get_stats(db)
+
+
+@router.post(
+    "/extend",
+    response_model=BorrowResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Ijara muddatini uzaytirish",
+    description="Foydalanuvchi o'z ijarasini, admin va librarian istalgan ijarani uzaytira oladi.",
+)
+async def extend_loan(
+    extend_in: ExtendRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> BorrowResponse:
+    return await borrow_service.extend_loan(db, current_user, extend_in)
+
+
+@router.get(
     "/overdue",
     response_model=BorrowListResponse,
     status_code=status.HTTP_200_OK,
@@ -109,6 +157,37 @@ async def get_my_reservations(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ReservationListResponse:
     return await borrow_service.get_my_reservations(db, current_user.id)
+
+
+@router.get(
+    "/reservations/all",
+    response_model=ReservationListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Barcha bronlar (Admin/Librarian)",
+    dependencies=[Depends(check_role(["admin", "librarian"]))],
+)
+async def get_all_reservations(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> ReservationListResponse:
+    return await borrow_service.get_all_reservations(db, skip, limit)
+
+
+@router.get(
+    "/users/all",
+    response_model=list[UserResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Barcha foydalanuvchilar (Admin/Librarian)",
+    dependencies=[Depends(check_role(["admin", "librarian"]))],
+)
+async def get_all_users(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> list[UserResponse]:
+    users, _ = await borrow_service.get_all_users(db, skip, limit)
+    return users
 
 
 @router.delete(
