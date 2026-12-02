@@ -1,10 +1,11 @@
 # [Fayl maqsadi: Ijara (Borrow) va Bron (Reservation) SQLAlchemy modellari]
 from datetime import datetime, timezone
 from enum import Enum as PyEnum
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.db.base import Base
+from backend.app.db.types import UTCDateTime
 
 
 class BorrowStatus(str, PyEnum):
@@ -37,21 +38,28 @@ class Borrow(Base):
         Integer, ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True
     )
     borrow_date: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
     due_date: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=False,
     )
     returned_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
     status: Mapped[str] = mapped_column(
         String(20),
         default=BorrowStatus.ACTIVE.value,
+        nullable=False,
+    )
+    # Necha marta uzaytirilgani (cheksiz uzaytirishning oldini olish uchun).
+    extension_count: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
         nullable=False,
     )
 
@@ -76,7 +84,7 @@ class Reservation(Base):
         Integer, ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True
     )
     reserved_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )

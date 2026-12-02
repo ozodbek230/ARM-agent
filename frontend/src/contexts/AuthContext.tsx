@@ -11,13 +11,14 @@ import {
 import { api, on401 } from "@/lib/api";
 import { tokenStore } from "@/lib/tokenStore";
 import { navigate } from "@/hooks/useRouter";
-import type { Foydalanuvchi, HemisLoginPayload, LoginPayload, TokenJavobi } from "@/types/auth";
+import type { Foydalanuvchi, HemisLoginPayload, LoginPayload, RegisterPayload, TokenJavobi } from "@/types/auth";
 
 interface AuthContextValue {
   user: Foydalanuvchi | null;
   isReady: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   hemisLogin: (payload: HemisLoginPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
 }
 
@@ -43,7 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Saqlangan token bilan joriy foydalanuvchini tiklash
   useEffect(() => {
     let faol = true;
-    if (!tokenStore.get()) {
+    // Access token muddati tugagan bo'lsa ham refresh token bilan tiklash mumkin.
+    if (!tokenStore.hasSession()) {
       setIsReady(true);
       return;
     }
@@ -77,14 +79,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.get<Foydalanuvchi>("/auth/me"));
   }, []);
 
+  // Ro'yxatdan o'tish endpointi token qaytarmaydi — muvaffaqiyatdan keyin avtomatik kiramiz.
+  const register = useCallback(
+    async (payload: RegisterPayload) => {
+      await api.post<Foydalanuvchi>("/auth/register", payload, { skipAuth: true });
+      const javob = await api.post<TokenJavobi>(
+        "/auth/login",
+        { username: payload.username, password: payload.password },
+        { skipAuth: true },
+      );
+      tokenStore.setTokens(javob.access_token, javob.refresh_token);
+      setUser(await api.get<Foydalanuvchi>("/auth/me"));
+    },
+    [],
+  );
+
   const logout = useCallback(() => {
     tozalash();
     navigate("/login", { replace: true });
   }, [tozalash]);
 
   const value = useMemo(
-    () => ({ user, isReady, login, hemisLogin, logout }),
-    [user, isReady, login, hemisLogin, logout],
+    () => ({ user, isReady, login, hemisLogin, register, logout }),
+    [user, isReady, login, hemisLogin, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

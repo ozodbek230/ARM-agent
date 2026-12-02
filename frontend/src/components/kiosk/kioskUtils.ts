@@ -1,37 +1,37 @@
 import type { KitobHolati } from "@/types/book";
 
-/** Holat ko'rinishlari — Apple uslubidagi nozik "pill" nishonlar. */
+/** Kiosk holat nishonlari — Aurora uslubidagi yorqin "pill" ko'rinish. */
 export const HOLAT_USLUBI: Record<
   KitobHolati,
   { label: string; chip: string; dot: string }
 > = {
   available: {
     label: "Mavjud",
-    chip: "border-emerald-200/70 bg-emerald-50/90 text-emerald-700",
-    dot: "bg-emerald-500",
+    chip: "border-emerald-400/30 bg-emerald-400/15 text-emerald-300",
+    dot: "bg-emerald-400",
   },
   borrowed: {
     label: "Ijarada",
-    chip: "border-amber-200/70 bg-amber-50/90 text-amber-700",
-    dot: "bg-amber-500",
+    chip: "border-amber-400/30 bg-amber-400/15 text-amber-300",
+    dot: "bg-amber-400",
   },
   reserved: {
     label: "Band",
-    chip: "border-slate-200/80 bg-slate-100/90 text-slate-600",
+    chip: "border-slate-400/25 bg-slate-400/10 text-slate-300",
     dot: "bg-slate-400",
   },
 };
 
-/** Muqova uchun yumshoq gradient palitrasi — har kitob nomiga qarab barqaror tanlanadi. */
+/** Muqova gradientlari — har kitob nomiga qarab barqaror tanlanadi. */
 const MUQOVA_PALITRASI = [
-  "from-[#0a84ff] via-[#3d9bff] to-[#63b3ff]",
-  "from-[#5e5ce6] via-[#7b7bf0] to-[#a5a4ff]",
-  "from-[#ff375f] via-[#ff6482] to-[#ff9aae]",
-  "from-[#ff9f0a] via-[#ffb340] to-[#ffd08a]",
-  "from-[#30d158] via-[#57dd78] to-[#8ce8a3]",
-  "from-[#64d2ff] via-[#8adeff] to-[#b6ecff]",
-  "from-[#bf5af2] via-[#cf7ef5] to-[#e2b0f9]",
-  "from-[#1d1d1f] via-[#3a3a3c] to-[#5a5a5e]",
+  "from-cyan-400 via-blue-500 to-indigo-600",
+  "from-violet-400 via-purple-500 to-fuchsia-600",
+  "from-rose-400 via-pink-500 to-red-500",
+  "from-amber-300 via-orange-500 to-rose-500",
+  "from-emerald-400 via-teal-500 to-cyan-600",
+  "from-sky-400 via-blue-500 to-violet-600",
+  "from-lime-400 via-emerald-500 to-teal-600",
+  "from-indigo-400 via-blue-600 to-slate-800",
 ];
 
 function nomHash(nom: string): number {
@@ -42,12 +42,12 @@ function nomHash(nom: string): number {
   return hash;
 }
 
-/** Kitob nomidan barqaror gradient klassini qaytaradi. */
+/** Kitob nomidan barqaror gradient klassi. */
 export function muqovaGradient(nom: string): string {
   return MUQOVA_PALITRASI[nomHash(nom) % MUQOVA_PALITRASI.length];
 }
 
-/** Kitob nomidan 2 ta bosh harf (muqovadagi belgi uchun). */
+/** Kitob nomidan muqovadagi 2 ta bosh harf. */
 export function boshHarflar(nom: string): string {
   const sozlar = nom.trim().split(/\s+/).filter(Boolean);
   if (sozlar.length === 0) return "?";
@@ -80,7 +80,7 @@ const OYLAR = [
   "dekabr",
 ];
 
-/** Kiosk sarlavhasidagi vaqt va sana matni. */
+/** Kiosk sarlavhasidagi vaqt va sana. */
 export function vaqtSana(hz: Date): { vaqt: string; sana: string; kun: string } {
   const vaqt = `${String(hz.getHours()).padStart(2, "0")}:${String(hz.getMinutes()).padStart(2, "0")}`;
   const sana = `${hz.getDate()}-${OYLAR[hz.getMonth()]}, ${hz.getFullYear()}`;

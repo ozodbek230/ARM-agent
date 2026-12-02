@@ -7,6 +7,9 @@ import pytest
 # Testlar hech qachon ishlab chiqish bazasiga tegmasligi uchun alohida DB ishlatamiz.
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test_arm.db"
 os.environ["DEBUG"] = "False"
+# Testlar tashqi LLM API'ga bog'lanib qolmasligi uchun kalitni o'chiramiz.
+# Aks holda agent testlari haqiqiy Gemini javobiga (yoki tarmoq holatiga) bog'lanadi.
+os.environ["GEMINI_API_KEY"] = ""
 
 TEST_DB_PATH = Path("test_arm.db")
 

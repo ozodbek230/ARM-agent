@@ -8,6 +8,23 @@ from backend.app.models.borrow import Borrow, BorrowStatus, Reservation, Reserva
 from backend.app.models.user import User
 
 
+def _utcnow() -> datetime:
+    """Bazadagi naive UTC qiymatlar bilan solishtirish uchun mintaqasiz UTC vaqt."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Har qanday vaqtni UTC mintaqali (aware) ko'rinishga keltirish.
+
+    `UTCDateTime` turi bazadan aware qiymat qaytaradi, lekin hisob-kitob paytida
+    naive qiymat ham tushishi mumkin (masalan, qo'lda yaratilgan obyekt). Shu tufayli
+    solishtirishdan oldin barcha vaqtlar bitta ko'rinishga keltiriladi.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 class BorrowRepository:
     """Ijara va bron ma'lumotlar bazasi amallari (Data Access Layer)."""
 
@@ -96,10 +113,23 @@ class BorrowRepository:
         return result.scalar() or 0
 
     async def extend_due_date(
-        self, db: AsyncSession, borrow: Borrow, days: int
+        self,
+        db: AsyncSession,
+        borrow: Borrow,
+        days: int,
+        *,
+        allow_overdue: bool = False,
     ) -> Borrow:
-        """Ijara muddatini uzaytirish."""
-        borrow.due_date = borrow.due_date + timedelta(days=days)
+        """Ijara muddatini uzaytirish va uzaytirishlar hisobini yuritish.
+
+        `allow_overdue=False` bo'lganda muddati o'tgan ijara uzaytirilmaydi —
+        aks holda foydalanuvchi jarimasiz muddatni cheksiz "yangi" holatga qaytaradi.
+        """
+        due = _as_utc(borrow.due_date)
+        if due < datetime.now(timezone.utc) and not allow_overdue:
+            raise ValueError("Muddati o'tgan ijarani uzaytirib bo'lmaydi")
+        borrow.due_date = due + timedelta(days=days)
+        borrow.extension_count = (borrow.extension_count or 0) + 1
         if borrow.status == BorrowStatus.OVERDUE.value:
             borrow.status = BorrowStatus.ACTIVE.value
         await db.flush()
@@ -136,6 +166,8 @@ class BorrowRepository:
 
     async def get_stats(self, db: AsyncSession) -> dict[str, int]:
         """Baza darajasidagi statistika."""
+        now = _utcnow()
+
         async def count(model) -> int:
             result = await db.execute(select(func.count()).select_from(model))
             return result.scalar() or 0
@@ -151,7 +183,7 @@ class BorrowRepository:
         overdue_res = await db.execute(
             select(func.count()).select_from(Borrow).where(
                 Borrow.returned_date.is_(None),
-                Borrow.due_date < datetime.now(timezone.utc),
+                Borrow.due_date < now,
             )
         )
         active_reservations_res = await db.execute(
@@ -173,7 +205,7 @@ class BorrowRepository:
 
     async def mark_overdue_borrows(self, db: AsyncSession) -> int:
         """Muddati o'tgan faol ijaralarni 'overdue' holatiga o'tkazish."""
-        now = datetime.now(timezone.utc)
+        now = _utcnow()
         result = await db.execute(
             update(Borrow)
             .where(
@@ -184,12 +216,15 @@ class BorrowRepository:
                 )
             )
             .values(status=BorrowStatus.OVERDUE.value)
+            # Kuzatilayotgan obyektlarni Python tomonida qayta hisoblamaslik:
+            # naive/aware aralashuvi tufayli solishtirishda TypeError chiqmasin.
+            .execution_options(synchronize_session=False)
         )
         return result.rowcount or 0
 
     async def get_overdue_borrows(self, db: AsyncSession) -> list[Borrow]:
         """Muddati o'tgan va hali qaytarilmagan ijaralar ro'yxatini qaytarish."""
-        now = datetime.now(timezone.utc)
+        now = _utcnow()
         result = await db.execute(
             select(Borrow).where(
                 and_(
@@ -317,6 +352,7 @@ class BorrowRepository:
                 )
             )
             .values(queue_position=Reservation.queue_position - 1)
+            .execution_options(synchronize_session=False)
         )
 
 

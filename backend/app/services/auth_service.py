@@ -1,5 +1,6 @@
 # [Fayl maqsadi: Autentifikatsiya va foydalanuvchi yaratish biznes mantiqi (Service)]
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.config import settings
@@ -10,6 +11,7 @@ from backend.app.core.exceptions import (
     UnauthorizedError,
 )
 from backend.app.core.security import (
+    PasswordTooLongError,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -40,6 +42,44 @@ class AuthService:
             refresh_token=create_refresh_token(data={"sub": str(user.id)}),
             token_type="bearer",
         )
+
+    @staticmethod
+    def _hash_password_safely(password: str) -> str:
+        """bcrypt chegarasidan uzun parolni 422/400 xatoga aylantirish."""
+        try:
+            return hash_password(password)
+        except PasswordTooLongError as exc:
+            raise BadRequestError(detail=str(exc))
+
+    async def _create_user(
+        self,
+        db: AsyncSession,
+        *,
+        email: str,
+        username: str,
+        full_name: str | None,
+        password: str,
+    ) -> User:
+        """Foydalanuvchi yaratish (parallel so'rovlarda IntegrityError -> 409)."""
+        user = User(
+            email=email,
+            username=username,
+            full_name=full_name,
+            hashed_password=self._hash_password_safely(password),
+            role=UserRole.USER,
+            is_active=True,
+        )
+        db.add(user)
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Bir xil username/email bilan parallel so'rov: DB unikal cheklovi ishga tushdi.
+            await db.rollback()
+            raise ConflictError(
+                detail="Bunday email yoki username allaqachon ro'yxatdan o'tgan"
+            )
+        await db.refresh(user)
+        return user
 
     async def authenticate(self, db: AsyncSession, login_data: LoginRequest) -> TokenResponse:
         """Username yoki email va parol orqali tizimga kirish."""
@@ -84,15 +124,15 @@ class AuthService:
         if existing.scalar_one_or_none():
             raise ConflictError(detail="Bu HEMIS login allaqachon band")
 
-        user = User(
+        # _create_user ham IntegrityError ni ushlaydi: tekshiruvdan keyingi parallel
+        # so'rov yuborilsa 500 emas, 409 qaytadi.
+        user = await self._create_user(
+            db,
             email=email,
             username=username,
             full_name=(login_data.full_name or login_value).strip(),
-            hashed_password=hash_password(login_data.password),
-            role=UserRole.USER,
-            is_active=True,
+            password=login_data.password,
         )
-        user = await user_repo.create(db, user)
         return self.issue_tokens(user)
 
     async def refresh(self, db: AsyncSession, refresh_data: RefreshRequest) -> TokenResponse:
@@ -122,11 +162,13 @@ class AuthService:
 
     async def register(self, db: AsyncSession, user_in: UserCreate) -> User:
         """Yangi foydalanuvchi yaratish."""
+        email = user_in.email.strip()
+        username = user_in.username.strip()
         existing = await db.execute(
             select(User).where(
                 or_(
-                    User.email == user_in.email.strip(),
-                    User.username == user_in.username.strip(),
+                    User.email == email,
+                    User.username == username,
                 )
             )
         )
@@ -135,15 +177,13 @@ class AuthService:
                 detail="Bunday email yoki username allaqachon ro'yxatdan o'tgan"
             )
 
-        new_user = User(
-            email=user_in.email.strip(),
-            username=user_in.username.strip(),
+        return await self._create_user(
+            db,
+            email=email,
+            username=username,
             full_name=user_in.full_name.strip() if user_in.full_name else None,
-            hashed_password=hash_password(user_in.password),
-            role=UserRole.USER,
-            is_active=True,
+            password=user_in.password,
         )
-        return await user_repo.create(db, new_user)
 
 
 auth_service = AuthService()

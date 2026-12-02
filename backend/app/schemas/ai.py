@@ -6,7 +6,12 @@ from backend.app.schemas.book import BookResponse
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000, description="Foydalanuvchi xabari")
-    session_id: str | None = Field(default=None, max_length=100, description="Suhbat sessiyasi identifikatori")
+    session_id: str | None = Field(
+        default=None,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9_-]{1,100}$",
+        description="Suhbat sessiyasi identifikatori (harf, raqam, _ va -)",
+    )
     full_name: str | None = Field(default=None, max_length=255, description="Foydalanuvchi ismi (ixtiyoriy)")
 
 

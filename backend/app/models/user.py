@@ -1,9 +1,10 @@
 # [Fayl maqsadi: Foydalanuvchi (User) SQLAlchemy modeli]
 from datetime import datetime, timezone
 from enum import Enum as PyEnum
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column
 from backend.app.db.base import Base
+from backend.app.db.types import UTCDateTime
 
 
 class UserRole(str, PyEnum):
@@ -23,7 +24,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default=UserRole.USER, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )

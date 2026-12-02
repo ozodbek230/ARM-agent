@@ -5,8 +5,13 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   const backendUrl = env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
+  // Backend `frontend/dist` ni `/web` yo'lida beradi (main.py). Shuning uchun build
+  // qilingan assetlar ham `/web/assets/...` dan yuklanishi kerak. `VITE_BASE_PATH`
+  // orqali boshqa joyga (masalan root "/") joylashtirish mumkin.
+  const base = env.VITE_BASE_PATH || "/web/";
 
   return {
+    base,
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

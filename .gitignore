@@ -71,3 +71,6 @@ htmlcov/
 logs/
 *.log
 tmp/
+
+# Lokal skrinshotlar (hujjat uchun ishlatilmaydi)
+.screenshots/

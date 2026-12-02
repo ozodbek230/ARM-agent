@@ -23,6 +23,7 @@ class BorrowResponse(BaseModel):
     due_date: datetime
     returned_date: datetime | None = None
     status: str
+    extension_count: int = 0
     book: BookResponse | None = None
     user: UserResponse | None = None
 

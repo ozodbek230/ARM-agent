@@ -74,7 +74,7 @@ class LibraryAgent:
         context_books: list[Book],
         history: list[dict[str, str]] | None = None,
     ) -> str | None:
-        if not settings.GEMINI_API_KEY:
+        if not settings.GEMINI_API_KEY or settings.AI_TIMEOUT_SECONDS <= 0:
             return None
 
         context = "\n".join(
@@ -93,7 +93,7 @@ class LibraryAgent:
             f"{settings.AI_MODEL}:generateContent"
         )
         try:
-            async with httpx.AsyncClient(timeout=6.0) as client:
+            async with httpx.AsyncClient(timeout=settings.AI_TIMEOUT_SECONDS) as client:
                 response = await client.post(
                     url,
                     params={"key": settings.GEMINI_API_KEY},
@@ -123,7 +123,9 @@ class LibraryAgent:
             response_text = THANKS_TEXT
             actions = ["Yana kitob qidirish"]
         elif intent == "faq":
-            faq = tools.tool_library_faq(text)
+            faq = tools.tool_library_faq(
+                text, await tools.tool_get_shelf_map(db)
+            )
             if faq:
                 response_text = faq["answer"]
                 actions = ["Kitob qidirish", "Navbat qoidalari"]
@@ -174,10 +176,13 @@ class LibraryAgent:
                 books = await tools.tool_get_recommendations(db, limit=3)
                 response_text = FALLBACK_TEXT
 
-        # Gemini sozlangan bo'lsa, barcha savollarda xotira va bazadagi kitoblar bilan javob berishga harakat qilamiz.
-        llm_response = await self._try_llm(text, books, history)
-        if llm_response:
-            response_text = llm_response
+        # Gemini sozlangan bo'lsa, faqat erkin (general/recommend) savollarda xotira va
+        # bazadagi kitoblar bilan javobni boyitamiz. Aniq faktik javoblar (ish vaqti,
+        # janrlar ro'yxati, kitob joylashuvi, holati) o'zgartirilmasligi kerak.
+        if intent in ("general", "recommend"):
+            llm_response = await self._try_llm(text, books, history)
+            if llm_response:
+                response_text = llm_response
 
         memory.add(session_id, "user", text)
         memory.add(session_id, "assistant", response_text)

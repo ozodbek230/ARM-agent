@@ -5,6 +5,7 @@ import {
   BookMarked,
   Bot,
   ClipboardList,
+  Inbox,
   Library,
   Timer,
   Users,
@@ -52,6 +53,7 @@ export const MENYU: MenuGroup[] = [
     rollar: XODIM_ROLLARI,
     items: [
       { id: "ijaralar", label: "Barcha ijaralar", path: "/ijaralar", icon: ClipboardList },
+      { id: "sorovlar", label: "Kiosk so'rovlari", path: "/sorovlar", icon: Inbox },
       { id: "qarzdorlar", label: "Muddati o'tganlar", path: "/qarzdorlar", icon: Timer },
       { id: "navbatlar", label: "Navbatlar", path: "/navbatlar", icon: Users },
       { id: "kitobxonlar", label: "Kitobxonlar", path: "/kitobxonlar", icon: Users },

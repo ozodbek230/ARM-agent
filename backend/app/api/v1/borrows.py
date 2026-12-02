@@ -21,7 +21,7 @@ from backend.app.schemas.borrow import (
     StatsResponse,
 )
 from backend.app.schemas.common import MessageResponse
-from backend.app.schemas.user import UserResponse
+from backend.app.schemas.user import UserListResponse, UserResponse, UserUpdate
 from backend.app.services.borrow_service import borrow_service
 
 router = APIRouter()
@@ -176,18 +176,37 @@ async def get_all_reservations(
 
 @router.get(
     "/users/all",
-    response_model=list[UserResponse],
+    response_model=UserListResponse,
     status_code=status.HTTP_200_OK,
     summary="Barcha foydalanuvchilar (Admin/Librarian)",
+    description="Sahifalash va ixtiyoriy qidiruv (ism, username, email) bilan.",
     dependencies=[Depends(check_role(["admin", "librarian"]))],
 )
 async def get_all_users(
     db: Annotated[AsyncSession, Depends(get_db)],
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-) -> list[UserResponse]:
-    users, _ = await borrow_service.get_all_users(db, skip, limit)
-    return users
+    q: str | None = Query(None, max_length=100, description="Ism, username yoki email bo'yicha qidiruv"),
+) -> UserListResponse:
+    users, total = await borrow_service.get_all_users(db, skip, limit, q)
+    return UserListResponse(items=users, total=total, skip=skip, limit=limit)
+
+
+@router.patch(
+    "/users/{user_id}",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Foydalanuvchini tahrirlash (Admin)",
+    description="Rol o'zgartirish, faolsizlantirish yoki profil ma'lumotlarini yangilash.",
+    dependencies=[Depends(check_role(["admin"]))],
+)
+async def update_user(
+    user_id: int,
+    user_in: UserUpdate,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_admin: Annotated[User, Depends(check_role(["admin"]))],
+) -> UserResponse:
+    return await borrow_service.update_user(db, user_id, user_in, current_admin)
 
 
 @router.delete(

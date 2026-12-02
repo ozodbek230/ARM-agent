@@ -1,5 +1,14 @@
 import { m } from "framer-motion";
-import { AlertCircle, Eye, EyeOff, GraduationCap, Lock, MonitorPlay, UserRound } from "lucide-react";
+import {
+  AlertCircle,
+  AtSign,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Lock,
+  MonitorPlay,
+  UserRound,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { ThemeMenu } from "@/components/layout/ThemeMenu";
@@ -10,21 +19,31 @@ import { xatoMatni } from "@/lib/api";
 import { safeTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-type Usul = "hemis" | "login";
+type Usul = "hemis" | "login" | "royxat";
 
 const INPUT_CLASS =
   "h-11 w-full rounded-xl border border-white/70 bg-white/70 pl-10 pr-10 text-sm font-medium text-slate-900 outline-none backdrop-blur-md transition-colors placeholder:text-slate-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-500/25 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500";
 
 const TAB_ODDIY = "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white";
 
+const TABLAR: { id: Usul; nomi: string }[] = [
+  { id: "hemis", nomi: "HEMIS" },
+  { id: "login", nomi: "Login" },
+  { id: "royxat", nomi: "Ro'yxatdan o'tish" },
+];
+
 export function LoginPage() {
-  const { login, hemisLogin } = useAuth();
+  const { login, hemisLogin, register } = useAuth();
   const [usul, setUsul] = useState<Usul>("hemis");
   const [login_, setLogin] = useState("");
   const [parol, setParol] = useState("");
+  const [email, setEmail] = useState("");
+  const [ism, setIsm] = useState("");
   const [parolKorin, setParolKorin] = useState(false);
   const [xato, setXato] = useState<string | null>(null);
   const [yuklanmoqda, setYuklanmoqda] = useState(false);
+
+  const royxatdanOtish = usul === "royxat";
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -39,10 +58,23 @@ export function LoginPage() {
       setXato("Parol kamida 6 belgidan iborat bo'lishi kerak.");
       return;
     }
+    if (royxatdanOtish) {
+      if (!email.includes("@")) {
+        setXato("To'g'ri elektron pochta manzilini kiriting.");
+        return;
+      }
+    }
 
     setYuklanmoqda(true);
     try {
-      if (usul === "hemis") {
+      if (royxatdanOtish) {
+        await register({
+          email: email.trim(),
+          username: qiymat,
+          password: parol,
+          full_name: ism.trim() || undefined,
+        });
+      } else if (usul === "hemis") {
         await hemisLogin({ login: qiymat, password: parol });
       } else {
         await login({ username: qiymat, password: parol });
@@ -75,12 +107,9 @@ export function LoginPage() {
         <form onSubmit={submit} className="glass space-y-4 rounded-3xl p-5 sm:p-6">
           <div
             role="tablist"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-white/60 bg-white/45 p-1 backdrop-blur-md dark:border-white/10 dark:bg-white/5"
+            className="grid grid-cols-3 gap-1 rounded-xl border border-white/60 bg-white/45 p-1 backdrop-blur-md dark:border-white/10 dark:bg-white/5"
           >
-            {[
-              { id: "hemis" as const, nomi: "HEMIS bilan" },
-              { id: "login" as const, nomi: "Login bilan" },
-            ].map((item) => {
+            {TABLAR.map((item) => {
               const faol = usul === item.id;
               return (
                 <button
@@ -90,7 +119,7 @@ export function LoginPage() {
                   type="button"
                   onClick={() => almashish(item.id)}
                   className={cn(
-                    "relative h-9 rounded-lg text-xs font-semibold transition-colors",
+                    "relative h-9 rounded-lg px-1 text-[11px] font-semibold transition-colors sm:text-xs",
                     faol ? "text-white" : TAB_ODDIY,
                   )}
                 >
@@ -118,12 +147,65 @@ export function LoginPage() {
             </m.div>
           ) : null}
 
+          {royxatdanOtish ? (
+            <>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="email"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
+                  Elektron pochta
+                </label>
+                <div className="relative">
+                  <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className={INPUT_CLASS}
+                    placeholder="talaba@arm.uz"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="ism"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
+                  To'liq ism <span className="font-normal text-slate-400">(ixtiyoriy)</span>
+                </label>
+                <div className="relative">
+                  <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="ism"
+                    name="full_name"
+                    type="text"
+                    autoComplete="name"
+                    value={ism}
+                    onChange={(event) => setIsm(event.target.value)}
+                    className={INPUT_CLASS}
+                    placeholder="Aziz Karimov"
+                  />
+                </div>
+              </div>
+            </>
+          ) : null}
+
           <div className="space-y-1.5">
             <label
               htmlFor="login"
               className="text-xs font-semibold text-slate-600 dark:text-slate-300"
             >
-              {usul === "hemis" ? "HEMIS login" : "Username yoki email"}
+              {usul === "hemis"
+                ? "HEMIS login"
+                : royxatdanOtish
+                  ? "Username"
+                  : "Username yoki email"}
             </label>
             <div className="relative">
               {usul === "hemis" ? (
@@ -140,8 +222,10 @@ export function LoginPage() {
                 value={login_}
                 onChange={(event) => setLogin(event.target.value)}
                 className={INPUT_CLASS}
-                placeholder={usul === "hemis" ? "HEMIS loginingiz" : "admin"}
-                autoFocus
+                placeholder={
+                  usul === "hemis" ? "HEMIS loginingiz" : royxatdanOtish ? "aziz" : "admin"
+                }
+                autoFocus={!royxatdanOtish}
               />
             </div>
           </div>
@@ -159,7 +243,7 @@ export function LoginPage() {
                 id="parol"
                 name="password"
                 type={parolKorin ? "text" : "password"}
-                autoComplete="current-password"
+                autoComplete={royxatdanOtish ? "new-password" : "current-password"}
                 value={parol}
                 onChange={(event) => setParol(event.target.value)}
                 className={INPUT_CLASS}
@@ -177,12 +261,20 @@ export function LoginPage() {
           </div>
 
           <Button type="submit" size="lg" className="w-full" disabled={yuklanmoqda}>
-            {yuklanmoqda ? "Kirish..." : "Kirish"}
+            {yuklanmoqda
+              ? royxatdanOtish
+                ? "Yaratilmoqda..."
+                : "Kirish..."
+              : royxatdanOtish
+                ? "Ro'yxatdan o'tish"
+                : "Kirish"}
           </Button>
         </form>
 
         <p className="mt-5 text-center text-xs leading-relaxed text-slate-400">
-          Talabalar HEMIS logini bilan kiradi. Birinchi kirishda hisob avtomatik yaratiladi.
+          {royxatdanOtish
+            ? "Hisob yaratilgach avtomatik tizimga kirasiz."
+            : "Talabalar HEMIS logini bilan kiradi. Birinchi kirishda hisob avtomatik yaratiladi."}
         </p>
 
         <button

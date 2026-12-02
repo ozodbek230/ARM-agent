@@ -28,3 +28,10 @@ export interface HemisLoginPayload {
   password: string;
   full_name?: string;
 }
+
+export interface RegisterPayload {
+  email: string;
+  username: string;
+  password: string;
+  full_name?: string;
+}

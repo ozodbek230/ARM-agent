@@ -1,13 +1,27 @@
 # [Fayl maqsadi: Boshlang'ich tizim ma'lumotlarini bazaga kiritish (seed data)]
+import logging
+
 from sqlalchemy import func, or_, select
+from backend.app.core.config import settings
 from backend.app.core.security import hash_password
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.models.book import Book, BookStatus
 from backend.app.models.user import User, UserRole
 
+logger = logging.getLogger(__name__)
+
 
 async def seed_admin() -> None:
-    """Tizim birinchi marta ishga tushganda admin va test foydalanuvchini idempotent tarzda yaratish."""
+    """Tizim birinchi marta ishga tushganda admin va test foydalanuvchini idempotent tarzda yaratish.
+
+    Demo akkauntlar oddiy parollar bilan yaratiladi, shuning uchun ular faqat
+    `SEED_DEMO_USERS=True` bo'lganda (ya'ni ishlab chiqish/demo muhitida) kiritiladi.
+    Productionda bu bayroq o'chirilishi `Settings` validatsiyasida ham talab qilinadi.
+    """
+    if not settings.SEED_DEMO_USERS:
+        logger.info("SEED_DEMO_USERS o'chirilgan — demo akkauntlar yaratilmadi")
+        return
+
     async with AsyncSessionLocal() as session:
         # 1. Admin tekshirish va yaratish
         admin_query = select(User).where(

@@ -6,12 +6,13 @@ import { cn } from "@/lib/utils";
 const HARFLAR = [
   ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
   ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ʻ"],
-  ["z", "x", "c", "v", "b", "n", "m", ",", "."],
+  ["z", "x", "c", "v", "b", "n", "m", "oʻ", "gʻ", "."],
 ];
 
 const RAQAMLAR = [
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
   ["-", "/", ":", "(", ")", "«", "»", "?", "!", "'"],
+  ["@", "#", "+", "=", "_", "*", "&", "%", ",", " "],
 ];
 
 interface KioskKeyboardProps {
@@ -22,10 +23,7 @@ interface KioskKeyboardProps {
   onEnter?: () => void;
 }
 
-/**
- * Ekran klaviaturasi — Apple iPad klaviaturasiga o'xshash yumshoq, katta tugmalar.
- * Sensorli kiosk ekranlarida jismoniy klaviatura bo'lmaganda ishlatiladi.
- */
+/** Sensorli kiosk uchun katta, qulay ekran klaviaturasi. */
 export function KioskKeyboard({
   onKey,
   onBackspace,
@@ -41,23 +39,21 @@ export function KioskKeyboard({
       <div className="kiosk-container space-y-2">
         {qatorlar.map((qator, index) => (
           <div key={index} className="flex justify-center gap-1.5 sm:gap-2">
-            {index === 1 && !raqamlar && <span className="w-4 shrink-0 sm:w-6" />}
             {qator.map((belgi) => (
               <button
-                key={belgi}
+                key={`${index}-${belgi}`}
                 type="button"
                 onClick={() => onKey(belgi)}
-                aria-label={belgi}
+                aria-label={belgi.trim() || "Bo'sh joy"}
                 className={cn(
-                  "kiosk-key flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl",
-                  "text-base font-medium text-slate-800 sm:h-14 sm:text-lg",
-                  "max-w-[64px] sm:max-w-[76px]",
+                  "kiosk-key flex h-14 min-w-0 flex-1 items-center justify-center rounded-xl",
+                  "text-lg font-semibold sm:h-16 sm:text-xl",
+                  "max-w-[84px] sm:max-w-[96px]",
                 )}
               >
                 {belgi}
               </button>
             ))}
-            {index === 1 && !raqamlar && <span className="w-4 shrink-0 sm:w-6" />}
           </div>
         ))}
 
@@ -67,8 +63,8 @@ export function KioskKeyboard({
             onClick={() => setRaqamlar((value) => !value)}
             aria-label={raqamlar ? "Harflarga o'tish" : "Raqamlarga o'tish"}
             className={cn(
-              "kiosk-key flex h-12 w-16 items-center justify-center rounded-xl text-sm font-semibold sm:h-14 sm:w-24",
-              raqamlar ? "text-brand-600" : "text-slate-700",
+              "kiosk-key flex h-14 w-20 items-center justify-center rounded-xl text-base font-bold sm:h-16 sm:w-28",
+              raqamlar ? "text-cyan-300" : "text-white",
             )}
           >
             {raqamlar ? "ABC" : "123"}
@@ -78,9 +74,9 @@ export function KioskKeyboard({
             type="button"
             onClick={() => onKey(" ")}
             aria-label="Bo'sh joy"
-            className="kiosk-key flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-medium text-slate-700 sm:h-14"
+            className="kiosk-key flex h-14 flex-1 items-center justify-center gap-2 rounded-xl text-base font-medium text-white sm:h-16"
           >
-            <Space className="h-4 w-4" />
+            <Space className="h-5 w-5" />
             <span className="hidden sm:inline">Bo'sh joy</span>
           </button>
 
@@ -88,18 +84,18 @@ export function KioskKeyboard({
             type="button"
             onClick={onBackspace}
             aria-label="O'chirish"
-            className="kiosk-key flex h-12 w-16 items-center justify-center rounded-xl text-slate-700 sm:h-14 sm:w-20"
+            className="kiosk-key flex h-14 w-20 items-center justify-center rounded-xl text-white sm:h-16 sm:w-24"
           >
-            <Delete className="h-5 w-5" />
+            <Delete className="h-6 w-6" />
           </button>
         </div>
 
-        <div className="flex justify-center gap-1.5 pt-1 sm:gap-2">
+        <div className="flex justify-center gap-2 pt-2">
           <button
             type="button"
             onClick={onClear}
             aria-label="Tozalash"
-            className="kiosk-key flex h-11 w-32 items-center justify-center gap-1.5 rounded-xl text-sm font-medium text-slate-600 sm:w-40"
+            className="kiosk-key flex h-12 w-32 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-300 sm:w-40"
           >
             <X className="h-4 w-4" />
             Tozalash
@@ -108,7 +104,7 @@ export function KioskKeyboard({
             type="button"
             onClick={onEnter ?? onClose}
             aria-label="Qidirish"
-            className="kiosk-action flex h-11 w-40 items-center justify-center rounded-xl text-sm font-semibold sm:w-56"
+            className="kiosk-action flex h-12 w-44 items-center justify-center rounded-xl text-base font-bold sm:w-56"
           >
             Qidirish
           </button>
@@ -116,7 +112,7 @@ export function KioskKeyboard({
             type="button"
             onClick={onClose}
             aria-label="Klaviaturani yopish"
-            className="kiosk-key flex h-11 w-24 items-center justify-center rounded-xl text-sm font-medium text-slate-600 sm:w-28"
+            className="kiosk-key flex h-12 w-28 items-center justify-center rounded-xl text-sm font-semibold text-slate-300 sm:w-32"
           >
             Yopish
           </button>

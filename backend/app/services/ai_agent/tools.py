@@ -7,16 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.models.book import Book
 from backend.app.repositories.book_repo import book_repo
 from backend.app.schemas.book import BookFilterParams
-from backend.app.services.ai_agent.prompts import FAQ_ITEMS
+from backend.app.services.ai_agent.prompts import FAQ_ITEMS, build_faq_items
 
 
 __all__ = [
     "extract_keywords",
     "tool_search_books",
-    "tool_check_availability",
     "tool_get_recommendations",
     "tool_get_genres",
+    "tool_get_shelf_map",
     "tool_library_faq",
+    "tool_faq_items",
 ]
 
 STOPWORDS = {
@@ -59,14 +60,6 @@ async def tool_search_books(
     return await book_repo.search_keywords(db, tokens[:4], genre=genre, limit=limit)
 
 
-async def tool_check_availability(
-    db: AsyncSession, keywords: str | None
-) -> Book | None:
-    """Kitobning bazada borligini va holatini tekshirish."""
-    books = await tool_search_books(db, keywords, limit=1)
-    return books[0] if books else None
-
-
 async def tool_get_recommendations(db: AsyncSession, limit: int = 5) -> list[Book]:
     """Hozir bo'sh turgan kitoblardan tavsiya tayyorlash."""
     filters = BookFilterParams(
@@ -87,12 +80,28 @@ async def tool_get_genres(db: AsyncSession) -> list[str]:
     return await book_repo.get_all_genres(db)
 
 
-def tool_library_faq(text: str) -> dict[str, Any] | None:
+async def tool_get_shelf_map(db: AsyncSession) -> dict[str, list[str]]:
+    """Bazadagi janr -> javon manzillari xaritasini tuzish.
+
+    Qo'lda yozilgan `SHELF_MAP` o'rniga real ma'lumot ishlatiladi: yangi kitob
+    qo'shilganda javob avtomatik yangilanadi.
+    """
+    return await book_repo.get_shelf_map(db)
+
+
+def tool_faq_items(shelves: dict[str, list[str]] | None = None) -> list[dict[str, Any]]:
+    """FAQ ro'yxati (javon javobi bazadagi ma'lumot bilan almashtirilgan)."""
+    return build_faq_items(shelves)
+
+
+def tool_library_faq(
+    text: str, shelves: dict[str, list[str]] | None = None
+) -> dict[str, Any] | None:
     """FAQ bilim bazasidan eng mos javobni topish."""
     lowered = text.lower()
     best_item = None
     best_score = 0
-    for item in FAQ_ITEMS:
+    for item in tool_faq_items(shelves):
         score = sum(1 for keyword in item["keywords"] if keyword in lowered)
         if score > best_score:
             best_item = item

@@ -1,6 +1,9 @@
 # [Fayl maqsadi: Ijara va bron biznes mantiq qatlami (Service)]
+from datetime import datetime, timezone
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.config import settings
 from backend.app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from backend.app.models.borrow import BorrowStatus, ReservationStatus
 from backend.app.models.user import User
@@ -19,9 +22,26 @@ from backend.app.schemas.borrow import (
     StatsResponse,
 )
 from backend.app.schemas.common import MessageResponse
-from backend.app.schemas.user import UserResponse
+from backend.app.schemas.user import UserResponse, UserUpdate
 
 MAX_ACTIVE_BORROWS = 3
+
+
+def _user_role(user: User) -> str:
+    """Rol har doim matn ko'rinishida (enum yoki str bo'lishi mumkin)."""
+    role = user.role
+    return role if isinstance(role, str) else role.value
+
+
+def _is_staff(user: User) -> bool:
+    return _user_role(user) in ("admin", "librarian")
+
+
+def _days_between(start, end) -> int:
+    """Ikki vaqt orasidagi kunlar soni (naive/aware aralashuviga chidamli)."""
+    start_utc = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
+    end_utc = end if end.tzinfo else end.replace(tzinfo=timezone.utc)
+    return max((end_utc - start_utc).days, 0)
 
 
 class BorrowService:
@@ -29,10 +49,21 @@ class BorrowService:
 
     # ─── BORROW ────────────────────────────────────────────────────────────────
 
+    async def _sync_overdue(self, db: AsyncSession) -> None:
+        """Har qanday ro'yxatdan oldin muddati o'tgan ijaralarni belgilash.
+
+        Ilgari bu faqat `get_my_borrows` va `get_overdue_borrows` da chaqirilardi —
+        natijada `/borrows/all` va statistikada eskirgan "active" holat ko'rinardi.
+        """
+        if await borrow_repo.mark_overdue_borrows(db):
+            await db.commit()
+
     async def borrow_book(
         self, db: AsyncSession, user_id: int, borrow_in: BorrowCreate
     ) -> BorrowResponse:
         """Kitobni ijaraga olish."""
+        await self._sync_overdue(db)
+
         book = await book_repo.get_by_id(db, borrow_in.book_id)
         if not book:
             raise NotFoundError(detail="Kitob topilmadi")
@@ -67,6 +98,10 @@ class BorrowService:
 
         if book.status not in ("available", "reserved"):
             raise BadRequestError(detail="Kitob hozirda ijaraga berilmaydi")
+
+        # Bir foydalanuvchi bir kitobni faqat bir marta ijaraga oladi.
+        if await borrow_repo.get_active_borrow_by_book(db, book.id):
+            raise BadRequestError(detail="Bu kitob hozirda ijarada. Navbatga yozilishingiz mumkin.")
 
         active_count = await borrow_repo.count_user_active_borrows(db, user_id)
         if active_count >= MAX_ACTIVE_BORROWS:
@@ -105,6 +140,8 @@ class BorrowService:
         self, db: AsyncSession, current_user: User, return_in: ReturnRequest
     ) -> BorrowResponse:
         """Kitobni qaytarish."""
+        await self._sync_overdue(db)
+
         borrow = None
         if return_in.borrow_id:
             borrow = await borrow_repo.get_borrow_by_id(db, return_in.borrow_id)
@@ -117,47 +154,47 @@ class BorrowService:
         if borrow.status == "returned":
             raise BadRequestError(detail="Ushbu kitob allaqachon qaytarilgan")
 
-        user_role = current_user.role if isinstance(current_user.role, str) else current_user.role.value
-        if user_role not in ("admin", "librarian"):
-            if borrow.user_id != current_user.id:
-                raise ForbiddenError(
-                    detail="Faqat o'zingiz olgan kitobni qaytarishingiz mumkin"
-                )
+        if not _is_staff(current_user) and borrow.user_id != current_user.id:
+            raise ForbiddenError(
+                detail="Faqat o'zingiz olgan kitobni qaytarishingiz mumkin"
+            )
 
         book = await book_repo.get_by_id(db, borrow.book_id)
         borrow = await borrow_repo.mark_as_returned(db, borrow)
 
         if book:
-            active_reservations = await borrow_repo.get_book_reservations(
-                db, book.id, active_only=True
-            )
-            notified = [
-                r for r in active_reservations
-                if r.status == ReservationStatus.NOTIFIED.value
-            ]
-            waiting = [
-                r for r in active_reservations
-                if r.status == ReservationStatus.WAITING.value
-            ]
-            if notified:
-                book.status = "reserved"
-            elif waiting:
-                first_in_queue = min(waiting, key=lambda r: r.queue_position)
-                first_in_queue.status = ReservationStatus.NOTIFIED.value
-                book.status = "reserved"
-            else:
-                book.status = "available"
+            book.status = await self._next_book_status(db, book.id)
 
         await db.commit()
         await db.refresh(borrow)
         return BorrowResponse.model_validate(borrow)
 
+    async def _next_book_status(self, db: AsyncSession, book_id: int) -> str:
+        """Kitob qaytarilgandan keyingi holat: navbat bo'lsa 'reserved', aks holda 'available'."""
+        active_reservations = await borrow_repo.get_book_reservations(
+            db, book_id, active_only=True
+        )
+        notified = [
+            r for r in active_reservations
+            if r.status == ReservationStatus.NOTIFIED.value
+        ]
+        waiting = [
+            r for r in active_reservations
+            if r.status == ReservationStatus.WAITING.value
+        ]
+        if notified:
+            return "reserved"
+        if waiting:
+            first_in_queue = min(waiting, key=lambda r: r.queue_position)
+            first_in_queue.status = ReservationStatus.NOTIFIED.value
+            return "reserved"
+        return "available"
+
     async def get_my_borrows(
         self, db: AsyncSession, user_id: int
     ) -> BorrowListResponse:
         """Joriy foydalanuvchining barcha ijaralari."""
-        if await borrow_repo.mark_overdue_borrows(db):
-            await db.commit()
+        await self._sync_overdue(db)
         borrows = await borrow_repo.get_user_borrows(db, user_id)
         return BorrowListResponse(
             items=[BorrowResponse.model_validate(b) for b in borrows],
@@ -166,8 +203,7 @@ class BorrowService:
 
     async def get_overdue_borrows(self, db: AsyncSession) -> BorrowListResponse:
         """Muddati o'tgan ijaralar (Admin/Librarian uchun)."""
-        if await borrow_repo.mark_overdue_borrows(db):
-            await db.commit()
+        await self._sync_overdue(db)
         borrows = await borrow_repo.get_overdue_borrows(db)
         return BorrowListResponse(
             items=[BorrowResponse.model_validate(b) for b in borrows],
@@ -178,6 +214,7 @@ class BorrowService:
         self, db: AsyncSession, skip: int = 0, limit: int = 20
     ) -> BorrowListResponse:
         """Barcha ijaralar ro'yxati (Admin/Librarian uchun)."""
+        await self._sync_overdue(db)
         borrows, total = await borrow_repo.get_all_borrows(db, skip, limit)
         return BorrowListResponse(
             items=[BorrowResponse.model_validate(b) for b in borrows],
@@ -187,7 +224,9 @@ class BorrowService:
     async def extend_loan(
         self, db: AsyncSession, current_user: User, extend_in: ExtendRequest
     ) -> BorrowResponse:
-        """Ijara muddatini uzaytirish."""
+        """Ijara muddatini uzaytirish (cheklangan miqdorda)."""
+        await self._sync_overdue(db)
+
         borrow = None
         if extend_in.borrow_id:
             borrow = await borrow_repo.get_borrow_by_id(db, extend_in.borrow_id)
@@ -199,11 +238,35 @@ class BorrowService:
         if borrow.status == BorrowStatus.RETURNED.value:
             raise BadRequestError(detail="Qaytarilgan ijarani uzaytirib bo'lmaydi")
 
-        user_role = current_user.role if isinstance(current_user.role, str) else current_user.role.value
-        if user_role not in ("admin", "librarian"):
-            if borrow.user_id != current_user.id:
-                raise ForbiddenError(
-                    detail="Faqat o'zingiz olgan kitobning muddatini uzaytira olasingiz"
+        staff = _is_staff(current_user)
+        if not staff and borrow.user_id != current_user.id:
+            raise ForbiddenError(
+                detail="Faqat o'zingiz olgan kitobning muddatini uzaytira olasiz"
+            )
+
+        # Muddatni cheksiz uzaytirishning oldini olish: urinishlar soni cheklangan.
+        max_extensions = settings.MAX_LOAN_EXTENSIONS
+        used = borrow.extension_count or 0
+        if not staff:
+            if used >= max_extensions:
+                raise BadRequestError(
+                    detail=(
+                        f"Ijarani faqat {max_extensions} marta uzaytirish mumkin. "
+                        "Qo'shimcha muddat uchun kutubxonachiga murojaat qiling."
+                    )
+                )
+            if borrow.status == BorrowStatus.OVERDUE.value:
+                raise BadRequestError(
+                    detail="Muddati o'tgan ijarani o'zingiz uzaytira olmaysiz. "
+                    "Kitobni qaytaring yoki kutubxonachiga murojaat qiling."
+                )
+            current_span = _days_between(borrow.borrow_date, borrow.due_date)
+            if current_span + extend_in.days > settings.MAX_EXTENSION_TOTAL_DAYS:
+                raise BadRequestError(
+                    detail=(
+                        f"Umumiy ijara muddati {settings.MAX_EXTENSION_TOTAL_DAYS} kundan "
+                        "oshmasligi kerak."
+                    )
                 )
 
         # Navbat bor bo'lsa, muddat uzaytirish boshqalarning huquqini buzadi
@@ -212,7 +275,12 @@ class BorrowService:
                 detail="Kitob navbatda, muddatni uzaytirib bo'lmaydi"
             )
 
-        borrow = await borrow_repo.extend_due_date(db, borrow, extend_in.days)
+        try:
+            borrow = await borrow_repo.extend_due_date(
+                db, borrow, extend_in.days, allow_overdue=staff
+            )
+        except ValueError as exc:
+            raise BadRequestError(detail=str(exc))
         await db.commit()
         return BorrowResponse.model_validate(borrow)
 
@@ -243,13 +311,27 @@ class BorrowService:
                 detail="Siz allaqachon ushbu kitob uchun navbatga yozilgansiz."
             )
 
+        max_queue = settings.MAX_ACTIVE_RESERVATIONS_PER_BOOK
         active_reservations = await borrow_repo.get_book_reservations(
             db, reserve_in.book_id, active_only=True
         )
-        if len(active_reservations) >= 3:
+        if len(active_reservations) >= max_queue:
             raise BadRequestError(
-                detail="Ushbu kitob uchun navbat to'lgan (maksimal 3 kishi)."
+                detail=f"Ushbu kitob uchun navbat to'lgan (maksimal {max_queue} kishi)."
             )
+
+        # Navbatdagi joyni atomik tarzda hisoblash: bir vaqtda kelgan ikki so'rov
+        # bir xil queue_position olmasligi uchun kitob qatorini qulflaymiz.
+        # (SQLite'da `FOR UPDATE` yo'q — u yerda yozuv tranzaksiyasi seriyalanadi.)
+        locked_book = await book_repo.get_for_update(db, reserve_in.book_id)
+        if locked_book is not None:
+            active_reservations = await borrow_repo.get_book_reservations(
+                db, reserve_in.book_id, active_only=True
+            )
+            if len(active_reservations) >= max_queue:
+                raise BadRequestError(
+                    detail=f"Ushbu kitob uchun navbat to'lgan (maksimal {max_queue} kishi)."
+                )
 
         queue_position = max(
             (reservation.queue_position for reservation in active_reservations),
@@ -276,12 +358,10 @@ class BorrowService:
         ):
             raise BadRequestError(detail="Bu bron allaqachon yakunlangan")
 
-        user_role = current_user.role if isinstance(current_user.role, str) else current_user.role.value
-        if user_role not in ("admin", "librarian"):
-            if reservation.user_id != current_user.id:
-                raise ForbiddenError(
-                    detail="Faqat o'zingizning broningizni bekor qilishingiz mumkin"
-                )
+        if not _is_staff(current_user) and reservation.user_id != current_user.id:
+            raise ForbiddenError(
+                detail="Faqat o'zingizning broningizni bekor qilishingiz mumkin"
+            )
 
         cancelled_position = reservation.queue_position
         was_notified = reservation.status == ReservationStatus.NOTIFIED.value
@@ -333,14 +413,59 @@ class BorrowService:
     # ─── ADMIN ──────────────────────────────────────────────────────────────────
 
     async def get_all_users(
-        self, db: AsyncSession, skip: int = 0, limit: int = 20
+        self,
+        db: AsyncSession,
+        skip: int = 0,
+        limit: int = 20,
+        q: str | None = None,
     ) -> tuple[list[UserResponse], int]:
         """Barcha foydalanuvchilar ro'yxati (Admin/Librarian uchun)."""
-        users, total = await user_repo.get_all(db, skip, limit)
+        users, total = await user_repo.get_all(db, skip, limit, q)
         return [UserResponse.model_validate(u) for u in users], total
+
+    async def update_user(
+        self,
+        db: AsyncSession,
+        user_id: int,
+        user_in: UserUpdate,
+        current_admin: User,
+    ) -> UserResponse:
+        """Foydalanuvchini tahrirlash (faqat admin)."""
+        user = await user_repo.get_by_id(db, user_id)
+        if user is None:
+            raise NotFoundError(detail="Foydalanuvchi topilmadi")
+
+        values = user_in.model_dump(exclude_unset=True)
+
+        # Admin o'zini faolsizlantirib yoki rolini pasaytirib, tizimni boshqaruvsiz
+        # qoldirmasligi kerak.
+        if user.id == current_admin.id:
+            if values.get("is_active") is False:
+                raise BadRequestError(detail="O'z akkauntingizni faolsizlantira olmaysiz")
+            if "role" in values and _user_role(current_admin) != values["role"]:
+                raise BadRequestError(detail="O'z rolingizni o'zgartira olmaysiz")
+
+        if "password" in values and values["password"]:
+            from backend.app.core.security import PasswordTooLongError, hash_password
+
+            try:
+                values["hashed_password"] = hash_password(values.pop("password"))
+            except PasswordTooLongError as exc:
+                raise BadRequestError(detail=str(exc))
+        else:
+            values.pop("password", None)
+
+        if "email" in values and values["email"]:
+            values["email"] = values["email"].strip()
+        if "username" in values and values["username"]:
+            values["username"] = values["username"].strip()
+
+        updated = await user_repo.update(db, user, values)
+        return UserResponse.model_validate(updated)
 
     async def get_stats(self, db: AsyncSession) -> StatsResponse:
         """Baza darajasidagi statistika (Admin/Librarian uchun)."""
+        await self._sync_overdue(db)
         return StatsResponse(**await borrow_repo.get_stats(db))
 
 

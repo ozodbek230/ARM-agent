@@ -28,6 +28,9 @@ function Root() {
   // Kiosk — mustaqil, to'liq ekranli rejim (auth talab qilmaydi).
   const kioskSahifa = path === "/kiosk" || path === "/kiosk/";
 
+  // `/web` prefiksi bilan kelgan havolalar router tomonidan avtomatik olib tashlanadi
+  // (`stripBase`), shuning uchun bu yerda qo'shimcha normallashtirish kerak emas.
+
   useEffect(() => {
     if (!isReady || kioskSahifa) return;
     if (!user && !loginSahifa) {
