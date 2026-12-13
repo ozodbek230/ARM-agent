@@ -14,8 +14,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Diqqat: faqat ildizdagi `lib/` (Python paketlash) e'tiborsiz qoldiriladi.
+# `frontend/src/lib/` — bu frontend manba kodi, u git'da kuzatilishi shart.
+/lib/
+/lib64/
 parts/
 sdist/
 var/
