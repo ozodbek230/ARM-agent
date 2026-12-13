@@ -10,7 +10,7 @@ Tizim Senior darajadagi **Qatlamli Arxitektura (Layered / Clean Architecture)** 
 - **Backend:** Python 3.10+, FastAPI, SQLAlchemy 2.0 (Async), aiosqlite (SQLite)
 - **Validatsiya & Sozlamalar:** Pydantic v2, Pydantic-Settings
 - **Xavfsizlik:** JWT (python-jose), bcrypt (passlib)
-- **Frontend:** Toza Web standartlari (HTML5, Modern CSS3, JavaScript ES6+) — Frameworklarsiz yengil va tezkor
+- **Frontend:** React 19, Vite 6, TypeScript 5, Tailwind CSS 4, framer-motion — yagona SPA (Kiosk + Web portal)
 - **AI Agent:** Gibrid arxitektura — Dastlab qoidaga asoslangan (rule-based tools), keyin LLM (Gemini / Ollama)
 - **Testlash:** Pytest, pytest-asyncio, HTTPX
 
@@ -40,10 +40,15 @@ ARM/
 │   │       └── v1/              # API v1 endpoints (/auth, /books, /borrows, /agent)
 │   └── tests/                   # Avtomatlashgan testlar (Pytest)
 │
-└── frontend/
-    ├── shared/                  # Umumiy API mijoz va utilitlar
-    ├── kiosk/                   # Kiosk interfeysi (Fullscreen, touch, 60s idle reset)
-    └── web/                     # Talabalar/Foydalanuvchilar veb portali
+└── frontend/                    # Yagona React + Vite SPA
+    ├── src/
+    │   ├── pages/               # KioskPage (/kiosk), LoginPage, RouteView
+    │   ├── components/          # kiosk/, layout/, pages/, ui/
+    │   ├── hooks/ contexts/     # auth, router, toast, tema
+    │   ├── lib/                 # api mijoz, format, motion, tokenStore
+    │   └── styles/              # global CSS (Tailwind + kiosk)
+    ├── index.html
+    └── vite.config.ts           # base: "/web/", dev proxy: /api → backend
 ```
 
 ---
@@ -57,7 +62,7 @@ ARM/
 | 3 | **OLLABERGANOV SARVARBEK** | **Backend (Qidiruv & Filtr)** | Qidiruv va saralash: `repositories/book_repo.py` (qidiruv), `BookFilter` sxemasi, tezkor qidiruv | `sarvarbek/search` |
 | 4 | **SHAHRIDDINOV NAVRO'ZBEK** | **Backend (Ijara & Bron)** | `models/borrow.py`, `schemas/borrow.py`, `repositories/borrow_repo.py`, `services/borrow_service.py`, `api/v1/borrows.py` | `navrozbek/booking` |
 | 5 | **ABDUSALOMOV AZIMBEK** | **AI Agent Muhandisi** | `services/ai_agent/` (Agent mantiqi, promptlar, tools) va `api/v1/agent.py` | `azimbek/ai-agent` |
-| 6 | **NE'MATULLAYEV OZOD** | **Frontend Muhandisi** | `frontend/kiosk/` va `frontend/web/` interfeyslari, `shared/api.js` integratsiyasi | `ozod/frontend` |
+| 6 | **NE'MATULLAYEV OZOD** | **Frontend Muhandisi** | `frontend/` dagi yagona React + Vite SPA (Kiosk va Web portal), `src/lib/api.ts` integratsiyasi | `ozod/frontend` |
 | 7 | **RAHIMBOYEV A'ZAMJON** | **QA & Texnik Hujjatlashtirish** | `backend/tests/` (Pytest testlari), Swagger verifikatsiyasi, loyiha hisoboti va taqdimot | `azamjon/qa-docs` |
 
 ---
