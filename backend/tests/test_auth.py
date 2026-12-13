@@ -1,7 +1,7 @@
 # [Fayl maqsadi: Auth va Core qatlami avtomatlashgan Pytest testlari]
 import pytest
 from httpx import ASGITransport, AsyncClient
-from backend.app.core.exceptions import ForbiddenError, UnauthorizedError
+from backend.app.core.exceptions import ForbiddenError
 from backend.app.core.security import (
     create_access_token,
     create_refresh_token,

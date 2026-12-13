@@ -2,7 +2,7 @@ export type ThemeMode = "light" | "dark";
 
 export type AccentTheme = "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan";
 
-export interface AccentOption {
+interface AccentOption {
   id: AccentTheme;
   label: string;
   swatch: string;

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.models.book import Book
 from backend.app.repositories.book_repo import book_repo
 from backend.app.schemas.book import BookFilterParams
-from backend.app.services.ai_agent.prompts import FAQ_ITEMS, build_faq_items
+from backend.app.services.ai_agent.prompts import build_faq_items
 
 
 __all__ = [

@@ -19,14 +19,14 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 
 /** Vite `base` qiymati (masalan `/web/`) — oxiridagi slash olib tashlanadi. */
-export const BASE_PATH = (() => {
+const BASE_PATH = (() => {
   const raw = (import.meta.env.BASE_URL as string | undefined) ?? "/";
   const trimmed = raw.replace(/\/+$/, "");
   return trimmed === "" ? "" : trimmed;
 })();
 
 /** Prefikssiz, router uchun kanonik yo'l. */
-export function stripBase(pathname: string): string {
+function stripBase(pathname: string): string {
   let path = pathname || "/";
   if (BASE_PATH && (path === BASE_PATH || path.startsWith(`${BASE_PATH}/`))) {
     path = path.slice(BASE_PATH.length) || "/";
@@ -36,7 +36,7 @@ export function stripBase(pathname: string): string {
 }
 
 /** Router yo'lini brauzer uchun to'liq URL ga aylantirish. */
-export function withBase(path: string): string {
+function withBase(path: string): string {
   const clean = path.startsWith("/") ? path : `/${path}`;
   return BASE_PATH ? `${BASE_PATH}${clean === "/" ? "/" : clean}` : clean;
 }

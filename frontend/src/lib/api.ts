@@ -17,7 +17,7 @@ export function on401(cb: () => void): void {
   on401Handler = cb;
 }
 
-export class ApiClientError extends Error {
+class ApiClientError extends Error {
   status: number;
   detail: unknown;
 
@@ -56,7 +56,7 @@ function detailToMessage(detail: unknown): string {
   return "";
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   params?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
   headers?: Record<string, string>;

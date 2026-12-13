@@ -12,14 +12,14 @@ import {
 } from "lucide-react";
 import type { Rol } from "@/types/auth";
 
-export interface MenuItem {
+interface MenuItem {
   id: string;
   label: string;
   path: string;
   icon: ElementType;
 }
 
-export interface MenuGroup {
+interface MenuGroup {
   id: string;
   title: string;
   items: MenuItem[];
@@ -36,7 +36,7 @@ export function menyuRolgaMos(rol: Rol | undefined): MenuGroup[] {
   );
 }
 
-export const MENYU: MenuGroup[] = [
+const MENYU: MenuGroup[] = [
   {
     id: "kutubxona",
     title: "Kutubxona",
@@ -63,7 +63,7 @@ export const MENYU: MenuGroup[] = [
   },
 ];
 
-export const BARCHA_MENYU: MenuItem[] = MENYU.flatMap((group) => group.items);
+const BARCHA_MENYU: MenuItem[] = MENYU.flatMap((group) => group.items);
 
 export function menyuTopish(path: string): MenuItem | undefined {
   return BARCHA_MENYU.find((item) => item.path === path);

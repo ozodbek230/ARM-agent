@@ -2,7 +2,7 @@ import type { Kitob } from "./book";
 import type { Foydalanuvchi } from "./auth";
 
 /** Ijara holati (backend `BorrowResponse.status`). */
-export type IjaraHolati = "active" | "returned" | "overdue" | string;
+type IjaraHolati = "active" | "returned" | "overdue" | string;
 
 export interface Ijara {
   id: number;
@@ -33,7 +33,7 @@ export interface IjaraRoyxati {
 export type BronHolati = "waiting" | "notified" | "cancelled" | "completed" | string;
 
 /** Faol (hali yakunlanmagan) bron holatlari. */
-export const FAOL_BRON_HOLATLARI: readonly BronHolati[] = ["waiting", "notified"];
+const FAOL_BRON_HOLATLARI: readonly BronHolati[] = ["waiting", "notified"];
 
 export function bronFaolmi(holat: BronHolati): boolean {
   return FAOL_BRON_HOLATLARI.includes(holat);

@@ -7,7 +7,6 @@ from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core.config import settings
 from backend.app.core.exceptions import ForbiddenError, UnauthorizedError
 from backend.app.core.security import decode_token
 from backend.app.db.session import AsyncSessionLocal

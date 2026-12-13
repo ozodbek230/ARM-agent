@@ -1,5 +1,5 @@
 # [Fayl maqsadi: Ijara va bron biznes mantiq qatlami (Service)]
-from datetime import datetime, timezone
+from datetime import timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 

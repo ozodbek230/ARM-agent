@@ -2,9 +2,8 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from backend.app.core.security import hash_password
 from backend.app.db.seed import seed_admin, seed_books
-from backend.app.db.session import AsyncSessionLocal, create_tables
+from backend.app.db.session import create_tables
 from backend.app.main import app
 
 
